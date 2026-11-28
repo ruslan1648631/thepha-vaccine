@@ -186,7 +186,7 @@ async function main() {
             ? fetchAll('appoint', 'hcode,CID,HN,fullname,moo,appointdate,vaccinecode', `appointdate=eq.${tomorrowISO}`)
             : Promise.resolve([]),
         (ALERT_TYPE === 'all' || ALERT_TYPE === 'dtp' || ALERT_TYPE === 'missed')
-            ? fetchAll('data', 'hcode,CID,fullname,DOB,type,moo,BCG,HBV1,DTP+HB+Hib1,DTP+HB+Hib2,DTP+HB+Hib3,MMR1,LJE1,DTP4,MMR2,LJE2,DTP5')
+            ? fetchAll('data', '*')
             : Promise.resolve([])
     ]);
 
