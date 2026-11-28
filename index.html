@@ -5947,6 +5947,51 @@
                     console.error('addUser error:', error);
                     return { success: false, message: error.message };
                 }
+
+                // ✅ แจ้งเตือนแอดมินทันทีเมื่อมีผู้สมัครเข้าใช้งานใหม่ (status === 'register')
+                const savedStatus = String(user.status || 'register').toLowerCase().trim();
+                if (savedStatus === 'register') {
+                    const regName = String(user.fullname || username || '-').trim();
+                    const regRole = String(user.role || 'เจ้าหน้าที่').trim();
+                    const regHcode = String(user.hcode || '-').trim();
+                    const regFac = (typeof getFacilityDisplayName === 'function') ? getFacilityDisplayName(regHcode, regHcode) : regHcode;
+                    const regVill = (user.village && user.village !== '-') ? ` ม.${user.village}` : '';
+                    const regSub = (user.subdistrict && user.subdistrict !== '-') ? ` ต.${user.subdistrict}` : '';
+
+                    // 1. แจ้งเตือนเข้ากลุ่ม Telegram แอดมิน
+                    try {
+                        const botToken = '8758808567:AAFoP_pRaWcZkWILgPTlHFYXwpwZP2OW1B4';
+                        const chatId = '-5333140982';
+                        const tgMsg =
+                            `👤 <b>มีผู้สมัครเข้าใช้งานระบบใหม่ (รออนุมัติ)</b>\n` +
+                            `━━━━━━━━━━━━━━━━━━━━\n` +
+                            `• <b>ชื่อ-สกุล:</b> ${regName}\n` +
+                            `• <b>ชื่อผู้ใช้:</b> <code>${username}</code>\n` +
+                            `• <b>ตำแหน่ง:</b> ${regRole}\n` +
+                            `• <b>หน่วยงาน:</b> ${regFac} (${regHcode})${regVill}${regSub}\n` +
+                            `━━━━━━━━━━━━━━━━━━━━\n` +
+                            `กรุณาเข้าเมนู <b>"จัดการผู้ใช้งาน"</b> เพื่อตรวจสอบและอนุมัติการใช้งาน`;
+                        fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ chat_id: chatId, text: tgMsg, parse_mode: 'HTML' })
+                        }).catch(() => {});
+                    } catch (tgErr) {}
+
+                    // 2. แจ้งเตือนผ่าน Supabase Edge Function (Web Push ไปยังเครื่องแอดมิน)
+                    try {
+                        supabaseClient.functions.invoke('send-web-push', {
+                            body: {
+                                title: '👤 มีผู้สมัครเข้าใช้งานใหม่ (รออนุมัติ)',
+                                message: `${regName} (${regRole}) - ${regFac}${regVill}${regSub}`,
+                                alertType: 'admin_new_user',
+                                targetHcode: regHcode,
+                                url: './index.html#users'
+                            }
+                        }).catch(() => {});
+                    } catch (pushErr) {}
+                }
+
                 return { success: true, message: 'เพิ่มผู้ใช้งานเรียบร้อยแล้ว', user: data ? data[0] : record };
             } catch (err) {
                 return { success: false, message: err.message || 'เกิดข้อผิดพลาดในการเพิ่มผู้ใช้' };
@@ -12614,7 +12659,108 @@ async function warmUpBackend() {
         loadVillageColors();
         // ✅ แทรกบรรทัดนี้ — หลัง loadVillageColors() ก่อน } ปิด
     warmUpBackend();
+        if (typeof checkPendingUsersForAdmin === 'function') {
+            setTimeout(() => checkPendingUsersForAdmin(true), 1200);
+        }
+        if (typeof setupAdminNewUserRealtime === 'function') {
+            setupAdminNewUserRealtime();
+        }
     }
+
+    // ตรวจสอบผู้สมัครใหม่ที่รออนุมัติสำหรับ Admin + แจ้งเตือนและติด Badge
+    window.checkPendingUsersForAdmin = async function(showPopup = false) {
+        if (!APP.currentUser || !supabaseClient) return;
+        const isAmpur = (typeof isAdminAmpurUser === 'function' && isAdminAmpurUser());
+        const isHos = (typeof isAdminHOSUser === 'function' && isAdminHOSUser());
+        if (!isAmpur && !isHos) return;
+
+        try {
+            const { data: allUsers, error } = await supabaseClient.from('users').select('*');
+            if (error || !allUsers) return;
+
+            const myHcode = String(APP.currentUser.hcode || '').trim().replace(/^0+/, '');
+            const pending = allUsers.filter(u => {
+                const st = String(u.status || u.Status || '').toLowerCase().trim();
+                if (st !== 'register') return false;
+                if (isAmpur) return true;
+                const uHcode = String(u.hcode || '').trim().replace(/^0+/, '');
+                return myHcode && uHcode === myHcode;
+            });
+
+            // อัปเดต Badge ในเมนูจัดการผู้ใช้งาน
+            const usersMenu = document.querySelector('.menu-item[data-page="users"]');
+            if (usersMenu) {
+                let badge = document.getElementById('pendingUsersNavBadge');
+                if (pending.length > 0) {
+                    if (!badge) {
+                        badge = document.createElement('span');
+                        badge.id = 'pendingUsersNavBadge';
+                        badge.style.cssText = 'margin-left:auto;background:#ef4444;color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:10px;';
+                        usersMenu.appendChild(badge);
+                    }
+                    badge.textContent = pending.length;
+                } else if (badge) {
+                    badge.remove();
+                }
+            }
+
+            if (showPopup && pending.length > 0) {
+                const namesPreview = pending.slice(0, 3).map(u => u.fullname || u.Fullname || u.username || u.Username || '-').join(', ');
+                const moreTxt = pending.length > 3 ? ` และอีก ${pending.length - 3} คน` : '';
+
+                // แจ้งเตือนผ่าน PWA Local Notification (ถ้าเปิดรับแจ้งเตือนไว้)
+                if ('serviceWorker' in navigator && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                    navigator.serviceWorker.ready.then(reg => {
+                        reg.showNotification(`👤 มีผู้สมัครใหม่รออนุมัติ ${pending.length} คน`, {
+                            body: `${namesPreview}${moreTxt} — กดเพื่อไปหน้าอนุมัติผู้ใช้งาน`,
+                            icon: './icons/icon-192.png',
+                            badge: './icons/icon-192.png',
+                            tag: 'vcc-pending-users',
+                            data: { url: './index.html#users' }
+                        });
+                    }).catch(() => {});
+                }
+
+                // แสดง Toast แจ้งเตือนบนหน้าจอแอดมิน
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'info',
+                        title: `มีผู้สมัครใหม่รออนุมัติ ${pending.length} คน`,
+                        html: `<div style="font-size:12.5px;color:#334155;">${esc(namesPreview)}${moreTxt}<br><a href="javascript:void(0)" onclick="Swal.close();navigateTo('users');" style="color:#0F4C81;font-weight:700;text-decoration:underline;">คลิกเพื่อไปหน้าอนุมัติผู้ใช้งาน →</a></div>`,
+                        showConfirmButton: false,
+                        timer: 8000,
+                        timerProgressBar: true
+                    });
+                }
+            }
+        } catch (e) {
+            console.warn('checkPendingUsersForAdmin error:', e);
+        }
+    };
+
+    window.setupAdminNewUserRealtime = function() {
+        if (!APP.currentUser || !supabaseClient || window._adminUserRealtimeSub) return;
+        const isAmpur = (typeof isAdminAmpurUser === 'function' && isAdminAmpurUser());
+        const isHos = (typeof isAdminHOSUser === 'function' && isAdminHOSUser());
+        if (!isAmpur && !isHos) return;
+
+        try {
+            window._adminUserRealtimeSub = supabaseClient
+                .channel('admin-new-user-watch')
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'users' }, payload => {
+                    const row = payload.new || {};
+                    const st = String(row.status || row.Status || '').toLowerCase().trim();
+                    if (st === 'register') {
+                        checkPendingUsersForAdmin(true);
+                    }
+                })
+                .subscribe();
+        } catch (e) {
+            console.warn('setupAdminNewUserRealtime error:', e);
+        }
+    };
 
     async function loadVillageColors() {
         // ⚡ 1. ลองโหลดจาก Supabase ก่อน (รวดเร็วทันใจ)
