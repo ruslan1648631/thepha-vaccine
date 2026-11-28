@@ -2,7 +2,7 @@ name: Daily Web Push Notification Alert
 
 on:
   schedule:
-    # 00:30 UTC ทุกวัน = 07:30 น. เวลาประเทศไทย (UTC+7)
+    # 00:30 UTC ทุกวัน = 09:00 น. เวลาประเทศไทย (UTC+7)
     - cron: '30 0 * * *'
   workflow_dispatch:
     inputs:
