@@ -181,19 +181,41 @@ async function main() {
     const tomorrowISO = getBangkokDateISO(1);
     const tomorrowThai = formatThaiDateShort(tomorrowISO);
 
-    const [apptsTomorrow, childrenData] = await Promise.all([
+    const [apptsTomorrow, childrenData, allUsers] = await Promise.all([
         (ALERT_TYPE === 'all' || ALERT_TYPE === 'appt')
             ? fetchAll('appoint', 'hcode,CID,HN,fullname,moo,appointdate,vaccinecode', `appointdate=eq.${tomorrowISO}`)
             : Promise.resolve([]),
         (ALERT_TYPE === 'all' || ALERT_TYPE === 'dtp' || ALERT_TYPE === 'missed')
             ? fetchAll('data', '*')
-            : Promise.resolve([])
+            : Promise.resolve([]),
+        fetchAll('users', '*').catch(() => [])
     ]);
+
+    const pendingUsers = (allUsers || []).filter(u => String(u.status || u.Status || '').toLowerCase().trim() === 'register');
 
     const inAreaChildren = childrenData.filter(r => Number(r.type) === 1 || Number(r.type) === 3);
 
     let sentCount = 0;
     for (const sub of subscriptions) {
+        // 0. แจ้งเตือนแอดมินกรณีมีผู้สมัครเข้าใช้งานใหม่รออนุมัติ
+        const subRole = String(sub.role || '').toLowerCase().trim();
+        const isSubAdminAmpur = (subRole === 'admin_ampur' || subRole === 'admin');
+        const isSubAdminHos = (subRole === 'admin_hos');
+        if ((isSubAdminAmpur || isSubAdminHos) && pendingUsers.length > 0) {
+            const subHcode = String(sub.hcode || '').trim().replace(/^0+/, '');
+            const scopedPending = isSubAdminAmpur
+                ? pendingUsers
+                : pendingUsers.filter(u => String(u.hcode || '').trim().replace(/^0+/, '') === subHcode);
+            if (scopedPending.length > 0) {
+                const ok = await sendPush(sub, {
+                    title: `👤 มีผู้สมัครใช้งานใหม่รออนุมัติ (${scopedPending.length} คน)`,
+                    body: 'กรุณาเข้าเมนู "จัดการผู้ใช้งาน" เพื่อตรวจสอบและอนุมัติการใช้งาน',
+                    tag: `vcc-pending-users-${getBangkokDateISO(0)}`,
+                    url: './index.html#users'
+                });
+                if (ok) sentCount++;
+            }
+        }
         // 1. แจ้งเตือนนัดหมายพรุ่งนี้
         if ((ALERT_TYPE === 'all' || ALERT_TYPE === 'appt') && sub.notify_appt !== false) {
             const scopedAppts = apptsTomorrow.filter(a => matchScope(a, sub));
