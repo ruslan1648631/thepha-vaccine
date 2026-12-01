@@ -6400,19 +6400,31 @@
         if (fnName === 'getAccessLogs') {
             const role = args[0];
             const hcode = args[1];
-            let query = supabaseClient.from('Access_Log').select('*').order('created_at', { ascending: false }).limit(300);
+            let query = supabaseClient.from('Activity_log').select('*').limit(300);
             if (role === 'Admin_HOS' && hcode) {
-                query = query.eq('hcode', hcode);
+                const unp = String(hcode).replace(/^0+/, '');
+                const pad = String(hcode).padStart(5, '0');
+                const num = Number(unp) || 0;
+                query = query.or(`hcode.eq.${hcode},hcode.eq.${unp},hcode.eq.${pad},Hcode.eq.${hcode},Hcode.eq.${unp},Hcode.eq.${pad},Hcode.eq.${num}`);
             }
             const { data, error } = await query;
             if (error) throw error;
-            const logs = (data || []).map(l => ({
-                timestamp: formatDateTime(l.created_at || l.timestamp),
-                username: l.username || '-',
-                fullname: l.fullname || l.username || '-',
-                role: l.role || 'เจ้าหน้าที่',
-                hcode: l.hcode || '-'
-            }));
+            const logs = (data || []).map(l => {
+                const rawDate = l.created_at || l.timestamp || l.Timestamp || '';
+                const timeVal = (typeof parseLogTimestamp === 'function') ? parseLogTimestamp(rawDate) : (new Date(rawDate).getTime() || 0);
+                return {
+                    timestamp: formatDateTime(rawDate),
+                    timeVal,
+                    username: l.username || l.Username || '-',
+                    fullname: l.fullname || l.Fullname || l.username || l.Username || '-',
+                    role: l.role || l.Role || 'เจ้าหน้าที่',
+                    hcode: l.hcode || l.Hcode || '-',
+                    action: l.action || l.Action || 'GENERAL',
+                    category: (l.category || l.Category || 'general').toLowerCase(),
+                    details: l.details || l.Details || '-'
+                };
+            });
+            logs.sort((a, b) => (b.timeVal || 0) - (a.timeVal || 0));
             return { success: true, logs };
         }
 
@@ -6429,7 +6441,7 @@
             
             let data = null;
             try {
-                const res = await query.order('created_at', { ascending: false });
+                const res = await query.order('id', { ascending: false });
                 if (res.error) throw res.error;
                 data = res.data;
             } catch (ordErr) {
@@ -12419,8 +12431,25 @@ function logActivity(action, category, details) {
         console.warn('⚠️ logActivity: ยังไม่ได้ Login');
         return;
     }
-    
-    console.log('📝 logActivity →', action, '|', details);
+
+    // รองรับการเรียกแบบ 2 พารามิเตอร์ logActivity(action, details)
+    let resolvedCategory = category || 'general';
+    let resolvedDetails = details;
+    if (resolvedDetails === undefined && category && (String(category).length > 18 || /[\u0E00-\u0E7F\s]/.test(String(category)))) {
+        resolvedDetails = category;
+        const actUp = String(action || '').toUpperCase();
+        if (actUp.includes('DELETE')) resolvedCategory = 'delete';
+        else if (actUp.includes('EDIT') || actUp.includes('UPDATE') || actUp.includes('SAVE') || actUp.includes('CREATE')) resolvedCategory = 'edit';
+        else if (actUp.includes('PRINT')) resolvedCategory = 'print';
+        else if (actUp.includes('EXPORT')) resolvedCategory = 'export';
+        else if (actUp.includes('IMPORT') || actUp.includes('UPLOAD')) resolvedCategory = 'import';
+        else if (actUp.includes('LOGIN') || actUp.includes('LOGOUT') || actUp.includes('AUTH')) resolvedCategory = 'auth';
+        else if (actUp.includes('TELEGRAM') || actUp.includes('PUSH') || actUp.includes('NOTIFY')) resolvedCategory = 'notify';
+        else resolvedCategory = 'general';
+    }
+    resolvedDetails = resolvedDetails || '-';
+
+    console.log('📝 logActivity →', action, '|', resolvedCategory, '|', resolvedDetails);
     
     
     // ⚡ บันทึกตรงเข้า Supabase Activity_log (Real-time)
@@ -12433,8 +12462,8 @@ function logActivity(action, category, details) {
                 Role: APP.currentUser.role,
                 Hcode: hcodeNum,
                 Action: action,
-                Category: category || 'general',
-                Details: details || '-',
+                Category: resolvedCategory,
+                Details: resolvedDetails,
                 UserAgent: navigator.userAgent.slice(0, 200),
                 Timestamp: new Date().toLocaleString('th-TH')
             }]).then(function() {}).catch(function(e) { console.warn('Supabase logActivity warn:', e); });
@@ -12449,8 +12478,8 @@ function logActivity(action, category, details) {
             role: APP.currentUser.role,
             hcode: APP.currentUser.hcode,
             action: action,
-            category: category || 'general',
-            details: details || '-',
+            category: resolvedCategory,
+            details: resolvedDetails,
             userAgent: navigator.userAgent.slice(0, 200)
         }]).then(function(res) {
             if (res && res.success) {
@@ -12659,6 +12688,9 @@ async function warmUpBackend() {
         loadVillageColors();
         // ✅ แทรกบรรทัดนี้ — หลัง loadVillageColors() ก่อน } ปิด
     warmUpBackend();
+        if (typeof logActivity === 'function') {
+            logActivity('LOGIN', 'auth', `เข้าสู่ระบบสำเร็จ (${APP.currentUser.role || '-'})`);
+        }
         if (typeof checkPendingUsersForAdmin === 'function') {
             setTimeout(() => checkPendingUsersForAdmin(true), 1200);
         }
@@ -15121,6 +15153,40 @@ function updateBottomNavActive(page) {
 // ============================================================
     // ACCESS LOG PAGE (Admin Only) - กิจกรรมทั้งหมด เรียงจากล่าสุดไปหลังสุด
     // ============================================================
+    function getActivityActionLabel(action, category) {
+        const act = String(action || '').toUpperCase().trim();
+        const cat = String(category || '').toLowerCase().trim();
+        const map = {
+            'LOGIN': 'เข้าสู่ระบบ',
+            'LOGOUT': 'ออกจากระบบ',
+            'VIEW': 'เปิดดูข้อมูล',
+            'SEARCH': 'ค้นหาข้อมูล',
+            'PRINT': 'พิมพ์เอกสาร / ใบนัด',
+            'EXPORT': 'ส่งออกไฟล์ Excel/CSV',
+            'UPLOAD': 'นำเข้าข้อมูล',
+            'IMPORT': 'นำเข้าข้อมูล',
+            'CREATE': 'สร้างรายการใหม่',
+            'EDIT': 'แก้ไขข้อมูล',
+            'UPDATE': 'อัปเดตข้อมูล',
+            'DELETE': 'ลบข้อมูล',
+            'DELETE_TRACKING': 'ลบรายการติดตาม',
+            'SUBMIT_TRACKING': 'บันทึกผลติดตาม',
+            'TELEGRAM': 'ส่งแจ้งเตือน Telegram',
+            'STOCK': 'จัดการคลังวัคซีน',
+            'REGISTER': 'สมัครเข้าใช้งาน'
+        };
+        if (map[act]) return `${map[act]} (${act})`;
+        if (cat === 'auth') return `เข้าสู่ระบบ (${act || 'AUTH'})`;
+        if (cat === 'view' || cat === 'search') return `เปิดดู/ค้นหาข้อมูล (${act || 'VIEW'})`;
+        if (cat === 'export') return `ส่งออกข้อมูล (${act || 'EXPORT'})`;
+        if (cat === 'import') return `นำเข้าข้อมูล (${act || 'IMPORT'})`;
+        if (cat === 'print') return `พิมพ์เอกสาร (${act || 'PRINT'})`;
+        if (cat === 'edit' || cat === 'clinic' || cat === 'appointment') return `บันทึก/แก้ไขข้อมูล (${act || 'EDIT'})`;
+        if (cat === 'delete') return `ลบข้อมูล (${act || 'DELETE'})`;
+        if (cat === 'notify') return `ส่งแจ้งเตือน (${act || 'NOTIFY'})`;
+        return act || 'กิจกรรมทั่วไป';
+    }
+
     async function loadAccessLogPage() {
         const page = document.getElementById('accessLogPage');
         page.classList.add('active');
@@ -15141,9 +15207,22 @@ function updateBottomNavActive(page) {
 
             page.innerHTML = `
                 <div class="page-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:20px;">
-                    <div><i class="fas fa-history"></i> ประวัติการใช้งานระบบ</div>
-                    <div style="font-size:14px; font-weight:500; color:#475569; background:#f8fafc; padding:6px 16px; border-radius:20px; border:1px solid #e2e8f0; display:inline-flex; align-items:center; gap:6px;">
-                        <i class="fas fa-clipboard-list" style="color:#0284c7;"></i> กิจกรรมทั้งหมด <b>${activityLogs.length}</b> รายการ
+                    <div><i class="fas fa-history"></i> ประวัติการใช้งานระบบ <span style="font-size:12px;font-weight:500;color:#64748b;">(ดึงจากตาราง Activity_log)</span></div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <select id="activityCatFilter" onchange="filterActivityLogCategory(this.value)" style="padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;font-size:13px;background:#fff;color:#0f172a;">
+                            <option value="">-- ทุกประเภทกิจกรรม --</option>
+                            <option value="auth">เข้าสู่ระบบ / ออก</option>
+                            <option value="view">เปิดดู / ค้นหาข้อมูล</option>
+                            <option value="edit">บันทึก / แก้ไขข้อมูล</option>
+                            <option value="delete">ลบข้อมูล</option>
+                            <option value="print">พิมพ์เอกสาร / ใบนัด</option>
+                            <option value="export">ส่งออก Excel / CSV</option>
+                            <option value="import">นำเข้าข้อมูล</option>
+                            <option value="notify">แจ้งเตือน Telegram / Push</option>
+                        </select>
+                        <div style="font-size:14px; font-weight:500; color:#475569; background:#f8fafc; padding:6px 16px; border-radius:20px; border:1px solid #e2e8f0; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-clipboard-list" style="color:#0284c7;"></i> กิจกรรมทั้งหมด <b>${activityLogs.length}</b> รายการ
+                        </div>
                     </div>
                 </div>
 
@@ -15152,48 +15231,54 @@ function updateBottomNavActive(page) {
                         <thead><tr>
                             <th>วัน-เวลา</th>
                             <th>ผู้ใช้</th>
-                            <th>กิจกรรม</th>
-                            <th>ประเภท</th>
-                            <th>รายละเอียด</th>
+                            <th>กิจกรรมที่ทำ</th>
+                            <th>หมวดหมู่</th>
+                            <th>รายละเอียดกิจกรรม</th>
                             <th>สถานพยาบาล</th>
                         </tr></thead>
                         <tbody>
                             ${activityLogs.map(l => {
                                 const catColors = {
-                                    auth: { bg: '#eeeeee', color: '#1e40af', icon: 'fa-sign-in-alt' },
-                                    export: { bg: '#d1fae5', color: '#047857', icon: 'fa-download' },
-                                    view: { bg: '#e0f2fe', color: '#0369a1', icon: 'fa-eye' },
-                                    edit: { bg: '#fef3c7', color: '#b45309', icon: 'fa-edit' },
-                                    print: { bg: '#ede9fe', color: '#6d28d9', icon: 'fa-print' },
-                                    import: { bg: '#dcfce7', color: '#15803d', icon: 'fa-file-import' },
-                                    general: { bg: '#f1f5f9', color: '#475569', icon: 'fa-circle' }
+                                    auth: { bg: '#dbeafe', color: '#1e40af', icon: 'fa-sign-in-alt', label: 'เข้าสู่ระบบ' },
+                                    export: { bg: '#d1fae5', color: '#047857', icon: 'fa-download', label: 'ส่งออกข้อมูล' },
+                                    view: { bg: '#e0f2fe', color: '#0369a1', icon: 'fa-eye', label: 'เปิดดู/ค้นหา' },
+                                    search: { bg: '#e0f2fe', color: '#0369a1', icon: 'fa-search', label: 'ค้นหา' },
+                                    edit: { bg: '#fef3c7', color: '#b45309', icon: 'fa-edit', label: 'บันทึก/แก้ไข' },
+                                    clinic: { bg: '#fef3c7', color: '#b45309', icon: 'fa-syringe', label: 'คลินิกเด็กดี' },
+                                    appointment: { bg: '#fef3c7', color: '#b45309', icon: 'fa-calendar-plus', label: 'นัดหมาย' },
+                                    delete: { bg: '#fee2e2', color: '#b91c1c', icon: 'fa-trash-alt', label: 'ลบข้อมูล' },
+                                    print: { bg: '#ede9fe', color: '#6d28d9', icon: 'fa-print', label: 'พิมพ์เอกสาร' },
+                                    import: { bg: '#dcfce7', color: '#15803d', icon: 'fa-file-import', label: 'นำเข้าข้อมูล' },
+                                    notify: { bg: '#fce7f3', color: '#be185d', icon: 'fa-bell', label: 'แจ้งเตือน' },
+                                    general: { bg: '#f1f5f9', color: '#475569', icon: 'fa-circle', label: 'ทั่วไป' }
                                 };
                                 const c = catColors[l.category] || catColors.general;
+                                const actionLabel = getActivityActionLabel(l.action, l.category);
 
                                 return `
                                     <tr>
                                         <td data-order="${l.timeVal || 0}" style="white-space:nowrap; font-size:12px;">${esc(l.timestamp)}</td>
                                         <td>
-                                             <div style="font-weight:500;">${esc(l.fullname)}</div>
-                                             <div style="font-size:11px; color:#94a3b8;">${esc(l.username)}</div>
+                                             <div style="font-weight:600; color:#0f172a;">${esc(l.fullname)}</div>
+                                             <div style="font-size:11px; color:#64748b;">${esc(l.username)}</div>
                                         </td>
                                         <td>
                                             <span style="display:inline-flex; align-items:center; gap:5px;
-                                                         padding: 3px 10px; border-radius: 6px;
+                                                         padding: 4px 10px; border-radius: 6px;
                                                          background:${c.bg}; color:${c.color};
                                                          font-size:12px; font-weight:600;">
-                                                <i class="fas ${c.icon}"></i> ${esc(l.action)}
+                                                <i class="fas ${c.icon}"></i> ${esc(actionLabel)}
                                             </span>
                                         </td>
                                         <td>
-                                            <span style="font-size:11px; color:#64748b; text-transform:uppercase;">
-                                                ${esc(l.category)}
+                                            <span style="font-size:11.5px; color:#475569; font-weight:600;">
+                                                ${esc(c.label)}
                                             </span>
                                         </td>
-                                        <td style="font-size:13px; color:#334155; max-width: 350px;">
+                                        <td style="font-size:13px; color:#1e293b; max-width: 380px; white-space:normal;">
                                             ${esc(l.details)}
                                         </td>
-                                        <td><span style="color:#0284c7; font-weight:500; font-size:12px;">${esc(getFacilityDisplayName(l.hcode))}</span></td>
+                                        <td><span style="color:#0284c7; font-weight:600; font-size:12px;">${esc(getFacilityDisplayName(l.hcode))}</span></td>
                                     </tr>`;
                             }).join('')}
                         </tbody>
@@ -15207,6 +15292,23 @@ function updateBottomNavActive(page) {
                 autoWidth: false,
                 order: [[0, 'desc']]
             });
+
+            window.filterActivityLogCategory = function(catVal) {
+                if ($.fn.DataTable.isDataTable('#activityLogTable')) {
+                    const dt = $('#activityLogTable').DataTable();
+                    const catLabelMap = {
+                        auth: 'เข้าสู่ระบบ',
+                        view: 'เปิดดู/ค้นหา',
+                        edit: 'บันทึก/แก้ไข',
+                        delete: 'ลบข้อมูล',
+                        print: 'พิมพ์เอกสาร',
+                        export: 'ส่งออกข้อมูล',
+                        import: 'นำเข้าข้อมูล',
+                        notify: 'แจ้งเตือน'
+                    };
+                    dt.column(3).search(catVal ? (catLabelMap[catVal] || catVal) : '').draw();
+                }
+            };
 
         } catch (err) {
             hideLoading();
@@ -33103,6 +33205,9 @@ window.exportDtpBySchoolExcel = async function() {
             const { error } = await supabaseClient.from('VCC_tracking').insert([record]);
             hideLoading();
             if (error) throw error;
+            if (typeof logActivity === 'function') {
+                logActivity('SUBMIT_TRACKING', 'edit', `อสม. บันทึกผลติดตาม: ${childNameVal} (${status})`);
+            }
 
             await Swal.fire({ 
                 icon: 'success', 
