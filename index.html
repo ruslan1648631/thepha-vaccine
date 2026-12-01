@@ -5687,17 +5687,7 @@
                             source: 'supabase_auth'
                         };
 
-                        // บันทึก Log
-                        try {
-                            supabaseClient.from('Access_Log').insert([{
-                                hcode: loginUser.hcode,
-                                username: loginUser.username,
-                                fullname: loginUser.fullname,
-                                role: loginUser.role,
-                                action: 'LOGIN_AUTH',
-                                created_at: new Date().toISOString()
-                            }]).then();
-                        } catch (e) {}
+                        // บันทึก Log เข้า Activity_Log จะทำงานอัตโนมัติใน showMainApp()
 
                         return loginUser;
                     }
@@ -5782,17 +5772,7 @@
                 }).catch(() => {});
             }
 
-            // บันทึก Access_Log ใน Supabase (Background)
-            try {
-                supabaseClient.from('Access_Log').insert([{
-                    hcode: loginUser.hcode,
-                    username: loginUser.username,
-                    fullname: loginUser.fullname,
-                    role: loginUser.role,
-                    action: 'LOGIN',
-                    created_at: new Date().toISOString()
-                }]).then();
-            } catch (logErr) {}
+            // บันทึกการเข้าใช้งานลงตาราง Activity_Log อัตโนมัติใน showMainApp() (ยกเลิก Access_Log)
 
             return loginUser;
         } catch (err) {
@@ -6427,7 +6407,7 @@
         if (fnName === 'getAccessLogs') {
             const role = args[0];
             const hcode = args[1];
-            let query = supabaseClient.from('Activity_log').select('*').limit(300);
+            let query = supabaseClient.from('Activity_Log').select('*').limit(300);
             if (role === 'Admin_HOS' && hcode) {
                 const unp = String(hcode).replace(/^0+/, '');
                 const pad = String(hcode).padStart(5, '0');
@@ -6444,7 +6424,7 @@
         // 13. ประวัติกิจกรรม (Activity Logs)
         if (fnName === 'getActivityLogs') {
             const filters = args[0] || {};
-            let query = supabaseClient.from('Activity_log').select('*').limit(500);
+            let query = supabaseClient.from('Activity_Log').select('*').limit(500);
             if (filters.userRole === 'Admin_HOS' && filters.userHcode) {
                 const unp = String(filters.userHcode).replace(/^0+/, '');
                 const pad = String(filters.userHcode).padStart(5, '0');
@@ -8654,7 +8634,7 @@
             try {
                 const logHcode = userHcode || (records[0] ? records[0].hcode : '-') || '-';
                 const hcodeNum = Number(String(logHcode).replace(/\D/g, '')) || 0;
-                await supabaseClient.from('Activity_log').insert([{
+                await supabaseClient.from('Activity_Log').insert([{
                     Username: APP.currentUser ? APP.currentUser.username : 'admin',
                     Fullname: APP.currentUser ? APP.currentUser.fullname : 'ผู้ดูแลระบบ',
                     Role: userRole || (APP.currentUser ? APP.currentUser.role : 'เจ้าหน้าที่'),
@@ -8845,7 +8825,7 @@
             try {
                 const logHcode = userHcode || (records[0] ? records[0].hcode : '-') || '-';
                 const hcodeNum = Number(String(logHcode).replace(/\D/g, '')) || 0;
-                await supabaseClient.from('Activity_log').insert([{
+                await supabaseClient.from('Activity_Log').insert([{
                     Username: APP.currentUser ? APP.currentUser.username : 'admin',
                     Fullname: APP.currentUser ? APP.currentUser.fullname : 'ผู้ดูแลระบบ',
                     Role: userRole || (APP.currentUser ? APP.currentUser.role : 'เจ้าหน้าที่'),
@@ -10925,12 +10905,12 @@
                 console.warn('Error counting appoint rows:', e);
             }
 
-            // 1.4 ดึงประวัติการนำเข้าจาก Activity_log
+            // 1.4 ดึงประวัติการนำเข้าจาก Activity_Log
             const importLogs = [];
             try {
                 let logsData = null;
                 try {
-                    const res = await supabaseClient.from('Activity_log').select('*').limit(600);
+                    const res = await supabaseClient.from('Activity_Log').select('*').limit(600);
                     if (res && res.data) logsData = res.data;
                 } catch(e) {}
 
@@ -10994,7 +10974,7 @@
                     });
                 }
             } catch (e) {
-                console.warn('Error fetching Activity_log:', e);
+                console.warn('Error fetching Activity_Log:', e);
             }
 
             // 2. กรองตามสิทธิ์ของผู้ใช้
@@ -12418,7 +12398,7 @@ async function insertActivityLogToSupabase(entry) {
     if (!supabaseClient || !entry) return;
     try {
         if (!window._activityLogCols) {
-            const { data: sample } = await supabaseClient.from('Activity_log').select('*').limit(1);
+            const { data: sample } = await supabaseClient.from('Activity_Log').select('*').limit(1);
             if (sample && sample.length > 0) {
                 window._activityLogCols = Object.keys(sample[0]);
             }
@@ -12440,12 +12420,12 @@ async function insertActivityLogToSupabase(entry) {
         payload[hCol] = (hCol === 'hcode') ? (entry.hcode || '-') : hcodeNum;
         payload[findCol(['Action', 'action'], 'Action')] = entry.action || 'GENERAL';
         payload[findCol(['Category', 'category'], 'Category')] = entry.category || 'general';
-        payload[findCol(['Detail', 'detail', 'Details', 'details', 'Description', 'description'], 'Detail')] = entry.details || '-';
+        payload[findCol(['Details', 'details', 'Detail', 'detail', 'Description', 'description'], 'Details')] = entry.details || '-';
         payload[findCol(['UserAgent', 'user_agent', 'userAgent'], 'UserAgent')] = (entry.userAgent || navigator.userAgent).slice(0, 200);
         const tsCol = findCol(['Timestamp', 'timestamp', 'created_at'], 'Timestamp');
         payload[tsCol] = (tsCol === 'created_at') ? new Date().toISOString() : new Date().toLocaleString('th-TH');
 
-        await supabaseClient.from('Activity_log').insert([payload]);
+        await supabaseClient.from('Activity_Log').insert([payload]);
     } catch (e) {
         console.warn('Supabase insertActivityLogToSupabase warn:', e);
     }
@@ -12477,7 +12457,7 @@ function logActivity(action, category, details) {
 
     console.log('📝 logActivity →', action, '|', resolvedCategory, '|', resolvedDetails);
 
-    // ⚡ บันทึกตรงเข้า Supabase Activity_log (Real-time) เพียงครั้งเดียว
+    // ⚡ บันทึกตรงเข้า Supabase Activity_Log (Real-time) เพียงครั้งเดียว
     if (supabaseClient) {
         insertActivityLogToSupabase({
             username: APP.currentUser.username,
@@ -12838,7 +12818,7 @@ async function warmUpBackend() {
         // ⚡ บันทึก Log ออกจากระบบตรงเข้า Supabase
         if (supabaseClient) {
             try {
-                supabaseClient.from('Activity_log').insert([{
+                supabaseClient.from('Activity_Log').insert([{
                     username: logData.username,
                     fullname: logData.fullname,
                     role: logData.role,
@@ -15204,7 +15184,7 @@ function updateBottomNavActive(page) {
 
             page.innerHTML = `
                 <div class="page-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:20px;">
-                    <div><i class="fas fa-history"></i> ประวัติการใช้งานระบบ <span style="font-size:12px;font-weight:500;color:#64748b;">(ดึงจากตาราง Activity_log)</span></div>
+                    <div><i class="fas fa-history"></i> ประวัติการใช้งานระบบ <span style="font-size:12px;font-weight:500;color:#64748b;">(ดึงจากตาราง Activity_Log)</span></div>
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                         <select id="activityCatFilter" onchange="filterActivityLogCategory(this.value)" style="padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;font-size:13px;background:#fff;color:#0f172a;">
                             <option value="">-- ทุกประเภทกิจกรรม --</option>
@@ -15229,10 +15209,10 @@ function updateBottomNavActive(page) {
                             <th>วัน-เวลา</th>
                             <th>ผู้ใช้ / ตำแหน่ง</th>
                             <th>สถานพยาบาล</th>
-                            <th>กิจกรรมที่ทำ</th>
-                            <th>หมวดหมู่</th>
-                            <th>รายละเอียด (Detail)</th>
-                            <th>อุปกรณ์</th>
+                            <th>Action (กิจกรรม)</th>
+                            <th>Category (หมวดหมู่)</th>
+                            <th>Details (รายละเอียด)</th>
+                            <th>UserAgent (อุปกรณ์)</th>
                         </tr></thead>
                         <tbody>
                             ${activityLogs.map(l => {
@@ -15281,7 +15261,10 @@ function updateBottomNavActive(page) {
                                             <div>${esc(l.details)}</div>
                                             ${l.extraInfo ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${esc(l.extraInfo)}</div>` : ''}
                                         </td>
-                                        <td style="font-size:11.5px; color:#475569; white-space:nowrap;" title="${esc(l.userAgent || '-')}">${uaShort}</td>
+                                        <td style="font-size:11.5px; color:#475569; max-width:220px; white-space:normal; word-break:break-word;" title="${esc(l.userAgent || '-')}">
+                                            <div style="font-weight:600;">${uaShort}</div>
+                                            ${(l.userAgent && l.userAgent !== '-') ? `<div style="font-size:10.5px;color:#64748b;">${esc(String(l.userAgent).slice(0, 60))}${String(l.userAgent).length > 60 ? '...' : ''}</div>` : ''}
+                                        </td>
                                     </tr>`;
                             }).join('')}
                         </tbody>
@@ -23558,7 +23541,7 @@ window.onDeleteTrackingByIndex = async function(idx) {
             }
         }
 
-        // 2. Delete from Supabase Activity_log if needed or call GAS delete
+        // 2. Delete from Supabase Activity_Log if needed or call GAS delete
         try {
             if (typeof callGAS === 'function') {
                 await callGAS('deleteTrackingRecord', [{
