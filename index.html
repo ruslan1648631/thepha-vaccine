@@ -21380,58 +21380,35 @@ function updateBottomNavActive(page) {
 
             '</div>' +
 
-            // ส่วนบน: การจัดการข้อมูลและการนำเข้า (2 คอลัมน์)
+            // ส่วนบน: โปรแกรมส่งข้อมูลและการจัดการข้อมูล (2 คอลัมน์)
             '<div class="manage-data-grid">' +
-            // คอลัมน์ 1: นำเข้าและประมวลผลข้อมูล
+            // คอลัมน์ 1: โปรแกรมส่งข้อมูล VCC Client Sync และประมวลผล
             '<div class="import-action-card">' +
-            '<h4 style="color: #10b981; font-size: 16px; margin-bottom: 6px; display:flex; align-items:center; gap:8px;">' +
-            '<i class="fas fa-file-import"></i> นำเข้าและอัปเดตข้อมูล (Import & Update)' +
+            '<h4 style="color: #0F4C81; font-size: 16px; margin-bottom: 6px; display:flex; align-items:center; gap:8px;">' +
+            '<i class="fas fa-cloud-upload-alt"></i> โปรแกรมส่งข้อมูลอัตโนมัติ (VCC Client Sync)' +
             '</h4>' +
-            '<p style="font-size: 12.5px; color: #64748b; margin-bottom: 16px;">อัปโหลดไฟล์ Excel/CSV ข้อมูลเด็กและนัดหมายเพื่อปรับปรุงฐานข้อมูล</p>' +
+            '<p style="font-size: 12.5px; color: #475569; margin-bottom: 14px;">ดาวน์โหลดโปรแกรมสำหรับติดตั้งที่เครื่อง รพ.สต. / PCU เพื่อส่งข้อมูลตรงเข้าสู่ระบบ</p>' +
 
-
-            // การ์ด 1: ข้อมูลเด็ก (data)
-            '<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; margin-bottom: 12px;">' +
-            '<div style="flex: 1; padding-right: 10px;">' +
-            '<h5 style="margin-bottom: 4px; color: #065f46; font-size: 14px; font-weight: 600;">' +
-            '<i class="fas fa-child"></i> 1. นำเข้าข้อมูลเด็ก 0-5 ปี (Sheet: data)' +
+            // การ์ด 1: ดาวน์โหลดโปรแกรม VCC Client Sync
+            '<div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 16px 18px; background: #EFF6FF; border: 1.5px solid #93C5FD; border-radius: 12px; margin-bottom: 14px; flex-wrap: wrap;">' +
+            '<div style="flex: 1; min-width: 220px;">' +
+            '<h5 style="margin: 0 0 6px 0; color: #0F4C81; font-size: 15px; font-weight: 700; display:flex; align-items:center; gap:6px;">' +
+            '<i class="fas fa-desktop"></i> โปรแกรมส่งข้อมูล VCC Client Sync' +
             '</h5>' +
-            '<p style="font-size: 11.5px; color: #475569; margin: 0; line-height: 1.4;">' +
-            'ระบบจะทำการ <strong style="color:#059669;">Upsert</strong> อัตโนมัติ (อัปเดตคนเดิม + เพิ่มคนใหม่)<br>' +
-            '<a href="https://docs.google.com/document/d/1gWYZw1rVWaOwGtUJBiltIBZyt1N8ZzpSXP4WOtm7PhM/edit?usp=sharing" target="_blank" style="color: #059669; text-decoration: none; font-weight: 500; font-size: 12px; display:inline-flex; align-items:center; gap:4px; margin-top:4px;">' +
-            '<i class="fas fa-book-open"></i> ดูคำสั่งดึงข้อมูล Data' +
-            '</a>' +
+            '<p style="font-size: 12.5px; color: #1E293B; margin: 0; line-height: 1.55;">' +
+            'โปรแกรมนี้ช่วยให้เจ้าหน้าที่ รพ.สต. / PCU สามารถ <strong>"กดส่งข้อมูล"</strong> เด็ก 0-5 ปี + ประวัติวัคซีน เข้าสู่ระบบ VCC Thepha ได้ทันที โดยไม่ต้อง Export Excel และนำเข้าด้วยตนเอง' +
             '</p>' +
             '</div>' +
-            '<button class="btn-add" style="border: none; padding: 9px 14px; font-size: 13px; white-space: nowrap;" onclick="openImportDataModal()">' +
-            '<i class="fas fa-upload"></i> นำเข้า Data' +
-            '</button>' +
-            '</div>' +
-
-            // การ์ด 2: ข้อมูลนัดหมาย (Appointment)
-            '<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #f8fafc; border: 1px solid #bfdbfe; border-radius: 10px; margin-bottom: 12px;">' +
-            '<div style="flex: 1; padding-right: 10px;">' +
-            '<h5 style="margin-bottom: 4px; color: #1e40af; font-size: 14px; font-weight: 600;">' +
-            '<i class="fas fa-calendar-check"></i> 2. นำเข้าข้อมูลนัดหมาย (Sheet: Appointment)' +
-            '</h5>' +
-            '<p style="font-size: 11.5px; color: #475569; margin: 0; line-height: 1.4;">' +
-            'เพิ่มนัดหมายใหม่และข้ามข้อมูลนัดซ้ำโดยอัตโนมัติ<br>' +
-            '<a href="https://docs.google.com/document/d/1kkVu_RV0gTyK59cOIGYN7OhW6BN0FJLZ2RvImFOsTUU/edit?usp=sharing" target="_blank" style="color: #2563eb; text-decoration: none; font-weight: 500; font-size: 12px; display:inline-flex; align-items:center; gap:4px; margin-top:4px;">' +
-            '<i class="fas fa-book-open"></i> ดูคำสั่งดึงข้อมูล Appointment' +
+            '<a href="https://drive.google.com/file/d/1EmwiTA2w4Wvw2EQGk1Vxu61bBAXpXFvn/view?usp=sharing" target="_blank" rel="noopener noreferrer" class="btn-add" style="border: none; padding: 10px 18px; font-size: 13.5px; font-weight: 600; background: linear-gradient(135deg, #0F4C81, #0D9488); color: #fff; text-decoration: none; border-radius: 10px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; box-shadow: 0 3px 10px rgba(15,76,129,0.25);">' +
+            '<i class="fas fa-download"></i> ดาวน์โหลดโปรแกรม' +
             '</a>' +
-            '</p>' +
-            '</div>' +
-            '<button class="btn-add" style="border: none; padding: 9px 14px; font-size: 13px; background: #2563eb; white-space: nowrap;" onclick="openImportApptModal()">' +
-            '<i class="fas fa-upload"></i> นำเข้า นัดหมาย' +
-            '</button>' +
             '</div>' +
 
-
-            // การ์ด 3: อัปเดตสถานะขาดนัด
+            // การ์ด 2: อัปเดตสถานะขาดนัด
             '<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px;">' +
             '<div style="flex: 1; padding-right: 10px;">' +
             '<h5 style="margin-bottom: 4px; color: #92400e; font-size: 14px; font-weight: 600;">' +
-            '<i class="fas fa-calculator"></i> 3. ประมวลผลเด็กขาดนัด (Update Status)' +
+            '<i class="fas fa-calculator"></i> ประมวลผลเด็กขาดนัด (Update Status)' +
             '</h5>' +
             '<p style="font-size: 11.5px; color: #475569; margin: 0; line-height: 1.4;">' +
             'ตรวจสอบวัคซีนล่าสุดเทียบอายุ (ไม่นับ Rota หากได้วัคซีนตามเกณฑ์อายุแล้วถือว่าได้ตามเกณฑ์)' +
