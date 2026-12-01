@@ -6397,6 +6397,33 @@
 
 
         // 12. ประวัติการเข้าสู่ระบบ (Access Logs)
+        function mapActivityLogRow(l) {
+            const rawDate = l.created_at || l.Timestamp || l.timestamp || l.Time || l.time || l.Date || l.date || '';
+            const timeVal = (typeof parseLogTimestamp === 'function') ? parseLogTimestamp(rawDate) : (new Date(rawDate).getTime() || 0);
+            const detailVal = l.Detail || l.detail || l.Details || l.details || l.Description || l.description || l.Message || l.message || '-';
+            const uaVal = l.UserAgent || l.user_agent || l.userAgent || l.Device || l.device || '-';
+            const knownKeys = new Set(['id','created_at','timestamp','Timestamp','Time','time','Date','date','username','Username','user','User','fullname','Fullname','name','Name','role','Role','hcode','Hcode','HCODE','action','Action','activity','Activity','category','Category','type','Type','Detail','detail','Details','details','Description','description','Message','message','UserAgent','user_agent','userAgent','Device','device']);
+            const extraParts = [];
+            Object.keys(l).forEach(k => {
+                if (!knownKeys.has(k) && l[k] !== null && l[k] !== undefined && String(l[k]).trim() !== '' && String(l[k]).trim() !== '-') {
+                    extraParts.push(`${k}: ${l[k]}`);
+                }
+            });
+            return {
+                timestamp: formatDateTime(rawDate),
+                timeVal: timeVal,
+                username: l.Username || l.username || l.user || l.User || '-',
+                fullname: l.Fullname || l.fullname || l.Name || l.name || l.Username || l.username || '-',
+                role: l.Role || l.role || 'เจ้าหน้าที่',
+                hcode: l.Hcode || l.hcode || l.HCODE || '-',
+                action: l.Action || l.action || l.Activity || l.activity || 'GENERAL',
+                category: String(l.Category || l.category || l.Type || l.type || 'general').toLowerCase(),
+                details: detailVal,
+                userAgent: uaVal,
+                extraInfo: extraParts.join(' | ')
+            };
+        }
+
         if (fnName === 'getAccessLogs') {
             const role = args[0];
             const hcode = args[1];
@@ -6409,21 +6436,7 @@
             }
             const { data, error } = await query;
             if (error) throw error;
-            const logs = (data || []).map(l => {
-                const rawDate = l.created_at || l.timestamp || l.Timestamp || '';
-                const timeVal = (typeof parseLogTimestamp === 'function') ? parseLogTimestamp(rawDate) : (new Date(rawDate).getTime() || 0);
-                return {
-                    timestamp: formatDateTime(rawDate),
-                    timeVal,
-                    username: l.username || l.Username || '-',
-                    fullname: l.fullname || l.Fullname || l.username || l.Username || '-',
-                    role: l.role || l.Role || 'เจ้าหน้าที่',
-                    hcode: l.hcode || l.Hcode || '-',
-                    action: l.action || l.Action || 'GENERAL',
-                    category: (l.category || l.Category || 'general').toLowerCase(),
-                    details: l.details || l.Details || '-'
-                };
-            });
+            const logs = (data || []).map(mapActivityLogRow);
             logs.sort((a, b) => (b.timeVal || 0) - (a.timeVal || 0));
             return { success: true, logs };
         }
@@ -6456,21 +6469,7 @@
                 }
             }
 
-            const logs = (data || []).map(l => {
-                const rawDate = l.created_at || l.timestamp || l.Timestamp || '';
-                const timeVal = (typeof parseLogTimestamp === 'function') ? parseLogTimestamp(rawDate) : (new Date(rawDate).getTime() || 0);
-                return {
-                    timestamp: formatDateTime(rawDate),
-                    timeVal: timeVal,
-                    username: l.username || l.Username || '-',
-                    fullname: l.fullname || l.Fullname || l.username || l.Username || '-',
-                    role: l.role || l.Role || 'เจ้าหน้าที่',
-                    hcode: l.hcode || l.Hcode || '-',
-                    action: l.action || l.Action || 'GENERAL',
-                    category: (l.category || l.Category || 'general').toLowerCase(),
-                    details: l.details || l.Details || '-'
-                };
-            });
+            const logs = (data || []).map(mapActivityLogRow);
 
             // เรียงจากล่าสุดไปหลังสุด (Descending)
             logs.sort((a, b) => (b.timeVal || 0) - (a.timeVal || 0));
@@ -6481,18 +6480,8 @@
         // 14. บันทึกกิจกรรม (Log Activity)
         if (fnName === 'logActivity') {
             const l = args[0];
-            if (l) {
-                await supabaseClient.from('Activity_log').insert([{
-                    username: l.username,
-                    fullname: l.fullname,
-                    role: l.role,
-                    hcode: l.hcode,
-                    action: l.action,
-                    category: l.category || 'general',
-                    details: l.details || '-',
-                    user_agent: l.userAgent || navigator.userAgent.slice(0, 200),
-                    created_at: new Date().toISOString()
-                }]);
+            if (l && typeof insertActivityLogToSupabase === 'function') {
+                await insertActivityLogToSupabase(l);
             }
             return { success: true };
         }
@@ -12425,6 +12414,43 @@ function collapseAllVillages() {
     /* ============================================================
      *  ✅ Audit Log Helper — บันทึกกิจกรรมผู้ใช้
      *  ============================================================ */
+async function insertActivityLogToSupabase(entry) {
+    if (!supabaseClient || !entry) return;
+    try {
+        if (!window._activityLogCols) {
+            const { data: sample } = await supabaseClient.from('Activity_log').select('*').limit(1);
+            if (sample && sample.length > 0) {
+                window._activityLogCols = Object.keys(sample[0]);
+            }
+        }
+        const cols = window._activityLogCols || [];
+        const findCol = (candidates, fallback) => {
+            for (const c of candidates) {
+                const found = cols.find(k => k.toLowerCase() === c.toLowerCase());
+                if (found) return found;
+            }
+            return fallback;
+        };
+        const hcodeNum = entry.hcode ? (Number(String(entry.hcode).replace(/\D/g, '')) || 0) : 0;
+        const payload = {};
+        payload[findCol(['Username', 'username'], 'Username')] = entry.username || '-';
+        payload[findCol(['Fullname', 'fullname', 'Name', 'name'], 'Fullname')] = entry.fullname || entry.username || '-';
+        payload[findCol(['Role', 'role'], 'Role')] = entry.role || '-';
+        const hCol = findCol(['Hcode', 'hcode'], 'Hcode');
+        payload[hCol] = (hCol === 'hcode') ? (entry.hcode || '-') : hcodeNum;
+        payload[findCol(['Action', 'action'], 'Action')] = entry.action || 'GENERAL';
+        payload[findCol(['Category', 'category'], 'Category')] = entry.category || 'general';
+        payload[findCol(['Detail', 'detail', 'Details', 'details', 'Description', 'description'], 'Detail')] = entry.details || '-';
+        payload[findCol(['UserAgent', 'user_agent', 'userAgent'], 'UserAgent')] = (entry.userAgent || navigator.userAgent).slice(0, 200);
+        const tsCol = findCol(['Timestamp', 'timestamp', 'created_at'], 'Timestamp');
+        payload[tsCol] = (tsCol === 'created_at') ? new Date().toISOString() : new Date().toLocaleString('th-TH');
+
+        await supabaseClient.from('Activity_log').insert([payload]);
+    } catch (e) {
+        console.warn('Supabase insertActivityLogToSupabase warn:', e);
+    }
+}
+
 function logActivity(action, category, details) {
     // ✅ ข้ามถ้ายังไม่ Login
     if (!APP || !APP.currentUser) {
@@ -12450,29 +12476,10 @@ function logActivity(action, category, details) {
     resolvedDetails = resolvedDetails || '-';
 
     console.log('📝 logActivity →', action, '|', resolvedCategory, '|', resolvedDetails);
-    
-    
-    // ⚡ บันทึกตรงเข้า Supabase Activity_log (Real-time)
+
+    // ⚡ บันทึกตรงเข้า Supabase Activity_log (Real-time) เพียงครั้งเดียว
     if (supabaseClient) {
-        try {
-            const hcodeNum = APP.currentUser.hcode ? (Number(String(APP.currentUser.hcode).replace(/\D/g, '')) || 0) : 0;
-            supabaseClient.from('Activity_log').insert([{
-                Username: APP.currentUser.username,
-                Fullname: APP.currentUser.fullname,
-                Role: APP.currentUser.role,
-                Hcode: hcodeNum,
-                Action: action,
-                Category: resolvedCategory,
-                Details: resolvedDetails,
-                UserAgent: navigator.userAgent.slice(0, 200),
-                Timestamp: new Date().toLocaleString('th-TH')
-            }]).then(function() {}).catch(function(e) { console.warn('Supabase logActivity warn:', e); });
-        } catch (e) {}
-    }
-    
-    // ✅ Fire-and-forget (ไม่รอ response) ไปที่ GAS ด้วย
-    try {
-        callGAS('logActivity', [{
+        insertActivityLogToSupabase({
             username: APP.currentUser.username,
             fullname: APP.currentUser.fullname,
             role: APP.currentUser.role,
@@ -12481,17 +12488,7 @@ function logActivity(action, category, details) {
             category: resolvedCategory,
             details: resolvedDetails,
             userAgent: navigator.userAgent.slice(0, 200)
-        }]).then(function(res) {
-            if (res && res.success) {
-                console.log('✅ logActivity recorded:', action);
-            } else {
-                console.warn('⚠️ logActivity failed:', res);
-            }
-        }).catch(function(e) {
-            console.warn('logActivity error:', e);
         });
-    } catch (e) {
-        console.warn('logActivity error:', e);
     }
 }
 
@@ -15230,11 +15227,12 @@ function updateBottomNavActive(page) {
                     <table id="activityLogTable" class="display nowrap" style="width:100%;">
                         <thead><tr>
                             <th>วัน-เวลา</th>
-                            <th>ผู้ใช้</th>
+                            <th>ผู้ใช้ / ตำแหน่ง</th>
+                            <th>สถานพยาบาล</th>
                             <th>กิจกรรมที่ทำ</th>
                             <th>หมวดหมู่</th>
-                            <th>รายละเอียดกิจกรรม</th>
-                            <th>สถานพยาบาล</th>
+                            <th>รายละเอียด (Detail)</th>
+                            <th>อุปกรณ์</th>
                         </tr></thead>
                         <tbody>
                             ${activityLogs.map(l => {
@@ -15254,14 +15252,18 @@ function updateBottomNavActive(page) {
                                 };
                                 const c = catColors[l.category] || catColors.general;
                                 const actionLabel = getActivityActionLabel(l.action, l.category);
+                                const uaShort = (l.userAgent && l.userAgent !== '-')
+                                    ? (/Mobile|Android|iPhone|iPad/i.test(l.userAgent) ? '📱 มือถือ' : '💻 คอมพิวเตอร์')
+                                    : '-';
 
                                 return `
                                     <tr>
                                         <td data-order="${l.timeVal || 0}" style="white-space:nowrap; font-size:12px;">${esc(l.timestamp)}</td>
                                         <td>
                                              <div style="font-weight:600; color:#0f172a;">${esc(l.fullname)}</div>
-                                             <div style="font-size:11px; color:#64748b;">${esc(l.username)}</div>
+                                             <div style="font-size:11px; color:#64748b;">${esc(l.username)} | ${esc(l.role)}</div>
                                         </td>
+                                        <td><span style="color:#0284c7; font-weight:600; font-size:12px;">${esc(getFacilityDisplayName(l.hcode))}</span></td>
                                         <td>
                                             <span style="display:inline-flex; align-items:center; gap:5px;
                                                          padding: 4px 10px; border-radius: 6px;
@@ -15275,10 +15277,11 @@ function updateBottomNavActive(page) {
                                                 ${esc(c.label)}
                                             </span>
                                         </td>
-                                        <td style="font-size:13px; color:#1e293b; max-width: 380px; white-space:normal;">
-                                            ${esc(l.details)}
+                                        <td style="font-size:13px; color:#0f172a; min-width: 240px; max-width: 420px; white-space:normal; line-height:1.45;">
+                                            <div>${esc(l.details)}</div>
+                                            ${l.extraInfo ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${esc(l.extraInfo)}</div>` : ''}
                                         </td>
-                                        <td><span style="color:#0284c7; font-weight:600; font-size:12px;">${esc(getFacilityDisplayName(l.hcode))}</span></td>
+                                        <td style="font-size:11.5px; color:#475569; white-space:nowrap;" title="${esc(l.userAgent || '-')}">${uaShort}</td>
                                     </tr>`;
                             }).join('')}
                         </tbody>
@@ -15306,7 +15309,7 @@ function updateBottomNavActive(page) {
                         import: 'นำเข้าข้อมูล',
                         notify: 'แจ้งเตือน'
                     };
-                    dt.column(3).search(catVal ? (catLabelMap[catVal] || catVal) : '').draw();
+                    dt.column(4).search(catVal ? (catLabelMap[catVal] || catVal) : '').draw();
                 }
             };
 
