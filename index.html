@@ -10037,30 +10037,84 @@
                     label: 'อายุครบ 1 ปี',
                     ageYears: 1,
                     targetPct: 90,
-                    vaccines: ['BCG', 'HBV1', 'DTP+HB+Hib1', 'DTP+HB+Hib2', 'DTP+HB+Hib3', 'MMR1', 'LJE1']
+                    vaccines: ['BCG', 'HBV1', 'DTP+HB+Hib1', 'DTP+HB+Hib2', 'DTP+HB+Hib3', 'MMR1', 'LJE1'],
+                    templateVaccines: [
+                        { key: 'BCG', label: 'BCG แรกเกิด', aliases: ['BCG', 'bcg'] },
+                        { key: 'HBV1', label: 'HBV แรกเกิด', aliases: ['HBV1', 'hbv1', 'HB1', 'hb1', 'hepb1'] },
+                        { key: 'DTP_2m', label: 'DTP 2 เดือน', aliases: ['DTP+HB+Hib1', 'dtp+hb+hib1', 'dtphbhib1', 'DTP-HB1', 'dtp-hb1', 'dtphb1', 'DTP1', 'dtp1'] },
+                        { key: 'DTP_4m', label: 'DTP 4 เดือน', aliases: ['DTP+HB+Hib2', 'dtp+hb+hib2', 'dtphbhib2', 'DTP-HB2', 'dtp-hb2', 'dtphb2', 'DTP2', 'dtp2'] },
+                        { key: 'DTP_6m', label: 'DTP 6 เดือน', aliases: ['DTP+HB+Hib3', 'dtp+hb+hib3', 'dtphbhib3', 'DTP-HB3', 'dtp-hb3', 'dtphb3', 'DTP3', 'dtp3'] },
+                        { key: 'HBV_2m', label: 'HBV 2 เดือน', aliases: ['HBV2', 'hbv2', 'HB2', 'hb2', 'DTP+HB+Hib1', 'dtp+hb+hib1', 'dtphbhib1', 'DTP-HB1', 'dtp-hb1', 'dtphb1'] },
+                        { key: 'HBV_4m', label: 'HBV 4 เดือน', aliases: ['HBV3', 'hbv3', 'HB3', 'hb3', 'DTP+HB+Hib2', 'dtp+hb+hib2', 'dtphbhib2', 'DTP-HB2', 'dtp-hb2', 'dtphb2'] },
+                        { key: 'HBV_6m', label: 'HBV 6 เดือน', aliases: ['HBV4', 'hbv4', 'DTP+HB+Hib3', 'dtp+hb+hib3', 'dtphbhib3', 'DTP-HB3', 'dtp-hb3', 'dtphb3'] },
+                        { key: 'Hib_2m', label: 'Hib 2 เดือน', aliases: ['Hib1', 'hib1', 'DTP+HB+Hib1', 'dtp+hb+hib1', 'dtphbhib1', 'DTP+Hib1', 'dtp+hib1'] },
+                        { key: 'Hib_4m', label: 'Hib 4 เดือน', aliases: ['Hib2', 'hib2', 'DTP+HB+Hib2', 'dtp+hb+hib2', 'dtphbhib2', 'DTP+Hib2', 'dtp+hib2'] },
+                        { key: 'Hib_6m', label: 'Hib 6 เดือน', aliases: ['Hib3', 'hib3', 'DTP+HB+Hib3', 'dtp+hb+hib3', 'dtphbhib3', 'DTP+Hib3', 'dtp+hib3'] },
+                        { key: 'IPV_2m', label: 'IPV 2 เดือน', aliases: ['IPV1', 'ipv1', 'ipv', 'IPV-P'] },
+                        { key: 'IPV_4m', label: 'IPV 4 เดือน', aliases: ['IPV2', 'ipv2'] },
+                        { key: 'OPV_6m', label: 'OPV 6 เดือน', aliases: ['OPV3', 'opv3', 'opv'] },
+                        { key: 'MMR_9m', label: 'MMR 9 เดือน', aliases: ['MMR1', 'mmr1', 'mmr'] },
+                        { key: 'Rota_2m', label: 'Rota 2 เดือน', aliases: ['Rota1', 'rota1', 'Rotarix1', 'rotarix1', 'Rotateq1', 'rotateq1', 'R11', 'r11', 'R21', 'r21'] },
+                        { key: 'Rota_full', label: 'Rota (ครบถ้วนตามเกณฑ์)', aliases: ['Rota2', 'rota2', 'Rotarix2', 'rotarix2', 'Rota3', 'rota3', 'Rotateq3', 'rotateq3', 'R12', 'r12', 'R23', 'r23'] },
+                        { key: 'PCV_2m', label: 'PCV 2 เดือน', aliases: ['PCV1', 'pcv1', 'pcv 1', 'pcv-1'] },
+                        { key: 'PCV_4m', label: 'PCV 4 เดือน', aliases: ['PCV2', 'pcv2', 'pcv 2', 'pcv-2'] },
+                        { key: 'PCV_6m', label: 'PCV 6 เดือน (นอกแผน)', aliases: ['PCV3', 'pcv3', 'pcv 3', 'pcv-3'] }
+                    ]
                 },
                 {
                     key: 'y2',
                     label: 'อายุครบ 2 ปี',
                     ageYears: 2,
                     targetPct: 90,
-                    vaccines: ['DTP4', 'LJE2']
+                    vaccines: ['DTP4', 'LJE2'],
+                    templateVaccines: [
+                        { key: 'DTP4', label: 'DTP4 (1 ปี 6 เดือน)', aliases: ['DTP4', 'dtp4', 'dtphb4'] },
+                        { key: 'OPV4', label: 'OPV4 (1 ปี 6 เดือน)', aliases: ['OPV4', 'opv4'] },
+                        { key: 'LJE2', label: 'LJE2 (2 ปี 6 เดือน)', aliases: ['LJE2', 'lje2', 'LAJE2', 'laje2', 'JE2', 'je2'] }
+                    ]
                 },
                 {
                     key: 'y3',
                     label: 'อายุครบ 3 ปี',
                     ageYears: 3,
                     targetPct: 95,
-                    vaccines: ['MMR2']
+                    vaccines: ['MMR2'],
+                    templateVaccines: [
+                        { key: 'MMR2', label: 'MMR2', aliases: ['MMR2', 'mmr2'] }
+                    ]
                 },
                 {
                     key: 'y5',
                     label: 'อายุครบ 5 ปี',
                     ageYears: 5,
                     targetPct: 90,
-                    vaccines: ['DTP5']
+                    vaccines: ['DTP5'],
+                    templateVaccines: [
+                        { key: 'DTP5', label: 'DTP 4 ปี', aliases: ['DTP5', 'dtp5'] },
+                        { key: 'OPV5', label: 'OPV 4 ปี', aliases: ['OPV5', 'opv5'] }
+                    ]
                 }
             ];
+
+            const TEMPLATE_FACILITIES = [
+                { hcode: '00860', fullName: '00860:สำนักงานสาธารณสุขอำเภอเทพา' },
+                { hcode: '09491', fullName: '09491:โรงพยาบาลส่งเสริมสุขภาพตำบลตูหยง' },
+                { hcode: '09492', fullName: '09492:โรงพยาบาลส่งเสริมสุขภาพตำบลตาแปด' },
+                { hcode: '09493', fullName: '09493:โรงพยาบาลส่งเสริมสุขภาพตำบลเกาะสะบ้า' },
+                { hcode: '09494', fullName: '09494:โรงพยาบาลส่งเสริมสุขภาพตำบลลำไพล' },
+                { hcode: '09495', fullName: '09495:โรงพยาบาลส่งเสริมสุขภาพตำบลท่าไทร' },
+                { hcode: '09496', fullName: '09496:โรงพยาบาลส่งเสริมสุขภาพตำบลท่าม่วง' },
+                { hcode: '09497', fullName: '09497:โรงพยาบาลส่งเสริมสุขภาพตำบลพรุชิง' },
+                { hcode: '09498', fullName: '09498:โรงพยาบาลส่งเสริมสุขภาพตำบลวังใหญ่' },
+                { hcode: '09499', fullName: '09499:โรงพยาบาลส่งเสริมสุขภาพตำบลสะกอม' },
+                { hcode: '09500', fullName: '09500:โรงพยาบาลส่งเสริมสุขภาพตำบลท่าแมงลัก' },
+                { hcode: '11390', fullName: '11390:โรงพยาบาลเทพา' },
+                { hcode: '11915', fullName: '11915:โรงพยาบาลส่งเสริมสุขภาพตำบลทุ่งโดน' },
+                { hcode: '15107', fullName: '15107:คลินิกเวชปฏิบัติครอบครัว ศูนย์ 2' },
+                { hcode: '15109', fullName: '15109:คลินิกเวชปฏิบัติครอบครัว ศูนย์ 1' }
+            ];
+            const TEMPLATE_FAC_ORDER = new Map(TEMPLATE_FACILITIES.map((f, idx) => [f.hcode, idx]));
+            const TEMPLATE_FAC_NAME = new Map(TEMPLATE_FACILITIES.map(f => [f.hcode, f.fullName]));
 
             const getVacAliases = (v) => {
                 const vMap = {
@@ -10087,13 +10141,43 @@
             const allDetails = [];
 
             const groups = COHORT_DEFS.map(def => {
+                const tplVacs = def.templateVaccines || [];
                 const vacTargets = {};
                 def.vaccines.forEach(v => { vacTargets[v] = def.targetPct; });
+
+                const makeEmptyPeriod = () => {
+                    const tplCounts = {};
+                    const tplPcts = {};
+                    tplVacs.forEach(tv => { tplCounts[tv.key] = 0; tplPcts[tv.key] = 0; });
+                    return { B: 0, tplCounts, tplPcts };
+                };
+
+                const facMap = new Map();
+                const ensureFac = (hcode, hname) => {
+                    const padH = hcode && hcode !== '-' ? String(hcode).trim().padStart(5, '0') : '-';
+                    if (!facMap.has(padH)) {
+                        const displayFull = TEMPLATE_FAC_NAME.get(padH) || (padH !== '-' ? `${padH}:${hname || getFacilityDisplayName(padH, '')}` : '-');
+                        facMap.set(padH, {
+                            hcode: padH,
+                            fullName: displayFull,
+                            total: makeEmptyPeriod(),
+                            quarters: [makeEmptyPeriod(), makeEmptyPeriod(), makeEmptyPeriod(), makeEmptyPeriod()]
+                        });
+                    }
+                    return facMap.get(padH);
+                };
+
+                if (!targetHcode) {
+                    TEMPLATE_FACILITIES.forEach(tf => ensureFac(tf.hcode, tf.fullName));
+                }
 
                 const qStats = [1, 2, 3, 4].map(qNum => {
                     const byVac = {};
                     const byVacPct = {};
                     def.vaccines.forEach(v => { byVac[v] = 0; byVacPct[v] = 0; });
+                    const byTpl = {};
+                    const byTplPct = {};
+                    tplVacs.forEach(tv => { byTpl[tv.key] = 0; byTplPct[tv.key] = 0; });
                     return {
                         q: qNum,
                         label: quartersMeta[qNum - 1].label,
@@ -10105,13 +10189,18 @@
                         pass: false,
                         gap: 0,
                         byVaccine: byVac,
-                        byVaccinePct: byVacPct
+                        byVaccinePct: byVacPct,
+                        byTemplate: byTpl,
+                        byTemplatePct: byTplPct
                     };
                 });
 
                 const totalVac = {};
                 const totalVacPct = {};
                 def.vaccines.forEach(v => { totalVac[v] = 0; totalVacPct[v] = 0; });
+                const totalTpl = {};
+                const totalTplPct = {};
+                tplVacs.forEach(tv => { totalTpl[tv.key] = 0; totalTplPct[tv.key] = 0; });
                 const totalStat = {
                     target: 0,
                     complete: 0,
@@ -10119,7 +10208,9 @@
                     pass: false,
                     gap: 0,
                     byVaccine: totalVac,
-                    byVaccinePct: totalVacPct
+                    byVaccinePct: totalVacPct,
+                    byTemplate: totalTpl,
+                    byTemplatePct: totalTplPct
                 };
 
                 targetChildren.forEach(child => {
@@ -10139,9 +10230,15 @@
                         const q = quartersMeta[qi];
                         if (reachDate.getTime() < q.start.getTime() || reachDate.getTime() > q.end.getTime()) continue;
 
+                        const rawHcode = (child.hcode !== undefined && child.hcode !== null) ? String(child.hcode).trim() : '-';
+                        const rawHname = child.hname || getFacilityDisplayName(rawHcode, child.hospital || child['สถานพยาบาล'] || '');
+                        const facObj = ensureFac(rawHcode, rawHname);
+
                         totalStat.target++;
                         const qObj = qStats[qi];
                         qObj.target++;
+                        facObj.total.B++;
+                        facObj.quarters[qi].B++;
 
                         let isAllGiven = true;
                         const missingVacs = [];
@@ -10156,13 +10253,21 @@
                             }
                         });
 
+                        tplVacs.forEach(tv => {
+                            const given = checkChildVaccineGiven(child, tv.aliases);
+                            if (given) {
+                                totalStat.byTemplate[tv.key]++;
+                                qObj.byTemplate[tv.key]++;
+                                facObj.total.tplCounts[tv.key]++;
+                                facObj.quarters[qi].tplCounts[tv.key]++;
+                            }
+                        });
+
                         if (isAllGiven) {
                             totalStat.complete++;
                             qObj.complete++;
                         }
 
-                        const rawHcode = (child.hcode !== undefined && child.hcode !== null) ? String(child.hcode).trim() : '-';
-                        const rawHname = child.hname || getFacilityDisplayName(rawHcode, child.hospital || child['สถานพยาบาล'] || '');
                         const vMoo = String(child.village || child.moo || child['หมู่ที่'] || child['หมู่'] || '-').trim();
                         const rawTypeArea = (child.typearea !== undefined && child.typearea !== null && String(child.typearea).trim() !== '') ? child.typearea
                             : (child.typeArea !== undefined && child.typeArea !== null && String(child.typeArea).trim() !== '') ? child.typeArea
@@ -10197,22 +10302,56 @@
 
                 // Calculate rates & pass
                 qStats.forEach(qs => {
-                    qs.pct = qs.target > 0 ? parseFloat(((qs.complete / qs.target) * 100).toFixed(1)) : 0;
+                    qs.pct = qs.target > 0 ? parseFloat(((qs.complete / qs.target) * 100).toFixed(2)) : 0;
                     qs.pass = qs.pct >= def.targetPct;
                     const needed = Math.ceil((qs.target * def.targetPct) / 100);
                     qs.gap = Math.max(0, needed - qs.complete);
                     def.vaccines.forEach(v => {
-                        qs.byVaccinePct[v] = qs.target > 0 ? parseFloat(((qs.byVaccine[v] / qs.target) * 100).toFixed(1)) : 0;
+                        qs.byVaccinePct[v] = qs.target > 0 ? parseFloat(((qs.byVaccine[v] / qs.target) * 100).toFixed(2)) : 0;
+                    });
+                    tplVacs.forEach(tv => {
+                        qs.byTemplatePct[tv.key] = qs.target > 0 ? parseFloat(((qs.byTemplate[tv.key] / qs.target) * 100).toFixed(2)) : 0;
                     });
                 });
 
-                totalStat.pct = totalStat.target > 0 ? parseFloat(((totalStat.complete / totalStat.target) * 100).toFixed(1)) : 0;
+                totalStat.pct = totalStat.target > 0 ? parseFloat(((totalStat.complete / totalStat.target) * 100).toFixed(2)) : 0;
                 totalStat.pass = totalStat.pct >= def.targetPct;
                 const totNeeded = Math.ceil((totalStat.target * def.targetPct) / 100);
                 totalStat.gap = Math.max(0, totNeeded - totalStat.complete);
                 def.vaccines.forEach(v => {
-                    totalStat.byVaccinePct[v] = totalStat.target > 0 ? parseFloat(((totalStat.byVaccine[v] / totalStat.target) * 100).toFixed(1)) : 0;
+                    totalStat.byVaccinePct[v] = totalStat.target > 0 ? parseFloat(((totalStat.byVaccine[v] / totalStat.target) * 100).toFixed(2)) : 0;
                 });
+                tplVacs.forEach(tv => {
+                    totalStat.byTemplatePct[tv.key] = totalStat.target > 0 ? parseFloat(((totalStat.byTemplate[tv.key] / totalStat.target) * 100).toFixed(2)) : 0;
+                });
+
+                const finalizePeriod = (per) => {
+                    tplVacs.forEach(tv => {
+                        per.tplPcts[tv.key] = per.B > 0 ? parseFloat(((per.tplCounts[tv.key] / per.B) * 100).toFixed(2)) : 0;
+                    });
+                };
+
+                const facilityRows = Array.from(facMap.values()).sort((a, b) => {
+                    const oa = TEMPLATE_FAC_ORDER.has(a.hcode) ? TEMPLATE_FAC_ORDER.get(a.hcode) : 999;
+                    const ob = TEMPLATE_FAC_ORDER.has(b.hcode) ? TEMPLATE_FAC_ORDER.get(b.hcode) : 999;
+                    if (oa !== ob) return oa - ob;
+                    return String(a.hcode).localeCompare(String(b.hcode));
+                });
+                facilityRows.forEach(fr => {
+                    finalizePeriod(fr.total);
+                    fr.quarters.forEach(finalizePeriod);
+                });
+
+                const facilityTotal = {
+                    hcode: 'TOTAL',
+                    fullName: 'รวม',
+                    total: { B: totalStat.target, tplCounts: Object.assign({}, totalStat.byTemplate), tplPcts: Object.assign({}, totalStat.byTemplatePct) },
+                    quarters: qStats.map(qs => ({
+                        B: qs.target,
+                        tplCounts: Object.assign({}, qs.byTemplate),
+                        tplPcts: Object.assign({}, qs.byTemplatePct)
+                    }))
+                };
 
                 return {
                     key: def.key,
@@ -10220,9 +10359,12 @@
                     ageYears: def.ageYears,
                     targetPct: def.targetPct,
                     vaccines: def.vaccines,
+                    templateVaccines: tplVacs.map(tv => ({ key: tv.key, label: tv.label })),
                     vaccineTargets: vacTargets,
                     quarters: qStats,
-                    total: totalStat
+                    total: totalStat,
+                    facilityRows,
+                    facilityTotal
                 };
             });
 
@@ -23894,20 +24036,20 @@ window.onEditTrackingClick = function(idx) { const r = (APP.rptAllRecords || [])
           <label><i class="fas fa-map-marker-alt"></i> หมู่ที่ (เฉพาะเจาะจง)</label>
           <input id="cvVillage" placeholder="เว้นว่าง = ทั้งหมด">
         </div>
-        <div class="cv-filter-group">
-          <label>&nbsp;</label>
-          <button class="cv-btn-search" onclick="doLoadCoverage(true)" style="background:linear-gradient(135deg, #2563eb, #1d4ed8); color:white; font-weight:600; box-shadow:0 2px 6px rgba(37,99,235,0.3);">
-            <i class="fas fa-sync-alt"></i> ประมวลผลข้อมูล
-          </button>
-        </div>
       </div>
     </div>
 
     <!-- 📊 STAT CARDS -->
     <div id="cvSummary" class="cv-stat-grid"></div>
 
+    <!-- 🏛️ ADMIN_AMPUR DISTRICT DASHBOARD (กราฟ + ตารางรายหน่วยบริการตาม Template) -->
+    <div id="cvAmpurDashboard" style="display:none;"></div>
+
+    <!-- 🗂️ VIEW TABS -->
+    <div id="cvViewTabs" style="display:none; gap:8px; flex-wrap:wrap; margin:16px 0 12px 0;"></div>
+
     <!-- 📈 CHART -->
-    <div class="cv-chart-card">
+    <div id="cvOverviewChartCard" class="cv-chart-card">
       <div class="cv-chart-header">
         <div class="cv-chart-title">
           <i class="fas fa-chart-bar"></i>
@@ -24066,7 +24208,7 @@ function renderCoverage(res, selectedQuarter) {
   };
 
   /* ============================================================
-   *  ส่วนที่ 1 : STAT CARDS (สรุปภาพรวม หรือ แยกไตรมาส)
+   *  ส่วนที่ 1 : STAT CARDS (สรุปภาพรวม หรือ แยกไตรมาส + แถบความคืบหน้า)
    * ============================================================ */
   document.getElementById('cvSummary').innerHTML = res.groups.map((g, i) => {
     const stat = (qNum >= 1 && qNum <= 4 && g.quarters && g.quarters[qNum - 1]) 
@@ -24096,6 +24238,9 @@ function renderCoverage(res, selectedQuarter) {
           <span class="cv-stat-number">${stat.pct}%</span>
           <span class="cv-stat-sub">(${stat.complete}/${stat.target} คน)</span>
         </div>
+        <div style="height:6px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin:10px 0 8px 0;">
+          <div style="height:100%; width:${Math.min(100, Number(stat.pct) || 0)}%; background:${c}; border-radius:999px; transition:width 0.4s ease;"></div>
+        </div>
         <div class="cv-stat-footer ${isEmpty ? 'empty' : (isPass ? 'pass' : 'fail')}">
           ${isEmpty
             ? '<i class="fas fa-minus-circle"></i> ไม่มีกลุ่มเป้าหมาย'
@@ -24105,6 +24250,20 @@ function renderCoverage(res, selectedQuarter) {
         </div>
       </div>`;
   }).join('');
+
+  /* ============================================================
+   *  ส่วนที่ 1.5 : ADMIN_AMPUR DASHBOARD (กราฟแท่งเปรียบเทียบ + ตารางรายหน่วยบริการ)
+   * ============================================================ */
+  const ampurBox = document.getElementById('cvAmpurDashboard');
+  if (ampurBox) {
+    if (typeof isAdminAmpurUser === 'function' && isAdminAmpurUser()) {
+      ampurBox.style.display = 'block';
+      renderAdminAmpurCoverageDashboard(res, qNum);
+    } else {
+      ampurBox.style.display = 'none';
+      ampurBox.innerHTML = '';
+    }
+  }
 
   /* ============================================================
    *  ส่วนที่ 2 : CHART
@@ -24289,11 +24448,15 @@ function renderCoverage(res, selectedQuarter) {
   </div>`;
 
   /* ============================================================
-   *  ส่วนที่ 4 : ตารางแยกรายวัคซีน
+   *  ส่วนที่ 4 : ตารางแยกรายวัคซีน (ตาม Template แต่ละช่วงอายุ)
    * ============================================================ */
+  let vacTablesHtml = '';
   res.groups.forEach(g => {
-    if (!g.vaccines.length) return;
-    html += `
+    const tplList = (g.templateVaccines && g.templateVaccines.length)
+      ? g.templateVaccines
+      : g.vaccines.map(v => ({ key: v, label: v }));
+    if (!tplList.length) return;
+    vacTablesHtml += `
     <div class="cv-table-card">
       <div class="cv-table-header">
         <div class="cv-table-title">
@@ -24306,33 +24469,45 @@ function renderCoverage(res, selectedQuarter) {
         <table class="cv-modern-table">
           <thead>
             <tr>
-              <th class="text-start" style="min-width:160px;">วัคซีน</th>
+              <th class="text-start" style="min-width:190px;">วัคซีน</th>
               <th style="min-width:70px;">เกณฑ์</th>
               ${g.quarters.map(s => {
                 const isSel = (s.q === qNum);
                 const thStyle = isSel ? 'background:#eeeeee; color:#1e40af; font-weight:700;' : '';
                 return `<th style="${thStyle}">Q${s.q}${isSel ? ' (เลือก)' : ''}</th>`;
               }).join('')}
+              <th style="background:#fffbeb;">รวมทั้งปี</th>
             </tr>
           </thead>
           <tbody>
-            ${g.vaccines.map(v => {
-              const tgt = (g.vaccineTargets && g.vaccineTargets[v]) || g.targetPct;
+            ${tplList.map(tv => {
+              const tgt = g.targetPct;
+              const totTarget = g.total.target || 0;
+              const totCnt = (g.total.byTemplate && g.total.byTemplate[tv.key] !== undefined)
+                ? g.total.byTemplate[tv.key]
+                : (g.total.byVaccine[tv.key] || 0);
+              const totPct = (g.total.byTemplatePct && g.total.byTemplatePct[tv.key] !== undefined)
+                ? g.total.byTemplatePct[tv.key]
+                : (g.total.byVaccinePct[tv.key] || 0);
               return `
               <tr>
-                <td class="text-start"><span class="cv-vaccine-pill"><i class="fas fa-syringe"></i> ${v}</span></td>
+                <td class="text-start"><span class="cv-vaccine-pill"><i class="fas fa-syringe"></i> ${esc(tv.label)}</span></td>
                 <td><span style="font-size:12px; color:#94a3b8; font-weight:600;">${tgt}%</span></td>
                 ${g.quarters.map(s => {
                   const isSel = (s.q === qNum);
                   const cellBg = isSel ? 'background:#f0f7ff;' : '';
                   if (!s.target) return `<td style="${cellBg}"><span class="cv-badge-muted">-</span></td>`;
-                  const p = s.byVaccinePct[v];
+                  const cnt = (s.byTemplate && s.byTemplate[tv.key] !== undefined) ? s.byTemplate[tv.key] : (s.byVaccine[tv.key] || 0);
+                  const p = (s.byTemplatePct && s.byTemplatePct[tv.key] !== undefined) ? s.byTemplatePct[tv.key] : (s.byVaccinePct[tv.key] || 0);
                   return `<td style="${cellBg}">
                     <span class="cv-badge ${badgeClass(p, tgt)}">
-                      ${p}%<span class="cv-badge-gap">(${s.byVaccine[v]}/${s.target})</span>
+                      ${p}%<span class="cv-badge-gap">(${cnt}/${s.target})</span>
                     </span>
                   </td>`;
                 }).join('')}
+                <td style="background:#fffdf5;">
+                  ${totTarget ? `<span class="cv-badge ${badgeClass(totPct, tgt)}">${totPct}%<span class="cv-badge-gap">(${totCnt}/${totTarget})</span></span>` : '<span class="cv-badge-muted">-</span>'}
+                </td>
               </tr>`;
             }).join('')}
           </tbody>
@@ -24344,13 +24519,13 @@ function renderCoverage(res, selectedQuarter) {
   /* ============================================================
    *  ส่วนที่ 5 : สรุปรายหมู่บ้าน
    * ============================================================ */
-  html += renderCoverageByVillage(res, qNum);
+  const villageHtml = renderCoverageByVillage(res, qNum);
 
   /* ============================================================
    *  ส่วนที่ 6 : รายชื่อเด็กค้างติดตาม
    * ============================================================ */
   const nc = (res.details || []).filter(d => d.status === 'ไม่ครบ' && (!qNum || Number(d.quarter) === qNum));
-  html += `
+  const missingHtml = `
   <div class="cv-table-card">
     <div class="cv-table-header">
       <div class="cv-table-title">
@@ -24399,7 +24574,34 @@ function renderCoverage(res, selectedQuarter) {
     </div>
   </div>`;
 
-  document.getElementById('cvTables').innerHTML = html;
+  // Render View Tabs for easy navigation
+  const tabsEl = document.getElementById('cvViewTabs');
+  const activeTab = APP.cvActiveTab || 'overview';
+  if (tabsEl) {
+    tabsEl.style.display = 'flex';
+    const tabs = [
+      { key: 'overview', icon: 'fa-chart-pie', label: 'ภาพรวม & สรุปรายไตรมาส' },
+      { key: 'vaccines', icon: 'fa-syringe', label: 'รายละเอียดรายวัคซีน' },
+      { key: 'villages', icon: 'fa-map-marked-alt', label: 'สรุปรายหมู่บ้าน' },
+      { key: 'missing', icon: 'fa-user-clock', label: `รายชื่อเด็กค้างวัคซีน (${nc.length})` }
+    ];
+    tabsEl.innerHTML = tabs.map(t => {
+      const isAct = (t.key === activeTab);
+      return `<button type="button" onclick="switchCoverageTab('${t.key}')" data-cv-tab="${t.key}"
+        style="padding:8px 16px; border-radius:10px; border:1px solid ${isAct ? '#0F4C81' : '#cbd5e1'}; background:${isAct ? '#0F4C81' : '#ffffff'}; color:${isAct ? '#ffffff' : '#334155'}; font-family:'Kanit',sans-serif; font-size:13px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:7px; box-shadow:${isAct ? '0 2px 6px rgba(15,76,129,0.25)' : 'none'}; transition:all .15s;">
+        <i class="fas ${t.icon}"></i> ${t.label}
+      </button>`;
+    }).join('');
+  }
+
+  document.getElementById('cvTables').innerHTML = `
+    <div id="cvTabPane_overview" class="cv-tab-pane">${html}</div>
+    <div id="cvTabPane_vaccines" class="cv-tab-pane">${vacTablesHtml}</div>
+    <div id="cvTabPane_villages" class="cv-tab-pane">${villageHtml}</div>
+    <div id="cvTabPane_missing" class="cv-tab-pane">${missingHtml}</div>
+  `;
+
+  switchCoverageTab(activeTab);
 
   try {
     destroyDT('cvDetailTable');
@@ -24411,6 +24613,363 @@ function renderCoverage(res, selectedQuarter) {
       ]
     });
   } catch (e) { console.warn('DataTable init:', e); }
+}
+
+function switchCoverageTab(tabKey) {
+  APP.cvActiveTab = tabKey || 'overview';
+  const panes = document.querySelectorAll('.cv-tab-pane');
+  panes.forEach(p => {
+    p.style.display = (p.id === 'cvTabPane_' + APP.cvActiveTab) ? 'block' : 'none';
+  });
+  const overviewChart = document.getElementById('cvOverviewChartCard');
+  if (overviewChart) {
+    overviewChart.style.display = (APP.cvActiveTab === 'overview') ? 'block' : 'none';
+  }
+  const btns = document.querySelectorAll('#cvViewTabs button[data-cv-tab]');
+  btns.forEach(b => {
+    const isAct = (b.getAttribute('data-cv-tab') === APP.cvActiveTab);
+    b.style.background = isAct ? '#0F4C81' : '#ffffff';
+    b.style.color = isAct ? '#ffffff' : '#334155';
+    b.style.borderColor = isAct ? '#0F4C81' : '#cbd5e1';
+    b.style.boxShadow = isAct ? '0 2px 6px rgba(15,76,129,0.25)' : 'none';
+  });
+}
+
+/* ============================================================
+ *  ADMIN_AMPUR : แดชบอร์ด + กราฟแท่งเปรียบเทียบ + ตารางรายหน่วยบริการรายไตรมาส
+ * ============================================================ */
+function renderAdminAmpurCoverageDashboard(res, qNum) {
+  const box = document.getElementById('cvAmpurDashboard');
+  if (!box || !res || !res.groups || !res.groups.length) return;
+
+  if (!APP.cvAmpurAgeKey || !res.groups.some(g => g.key === APP.cvAmpurAgeKey)) {
+    APP.cvAmpurAgeKey = res.groups[0].key;
+  }
+  if (APP.cvAmpurQuarter === undefined) {
+    APP.cvAmpurQuarter = qNum || 0;
+  } else if (qNum !== undefined) {
+    APP.cvAmpurQuarter = qNum;
+  }
+
+  const group = res.groups.find(g => g.key === APP.cvAmpurAgeKey) || res.groups[0];
+  const tplVacs = group.templateVaccines || [];
+  const selQ = Number(APP.cvAmpurQuarter) || 0;
+
+  const periods = [
+    { key: 'total', label: 'รวม', bLabel: 'Bรวม', qIdx: -1 },
+    { key: 'q1', label: 'ไตรมาส1', bLabel: 'Bไตรมาส1', qIdx: 0 },
+    { key: 'q2', label: 'ไตรมาส2', bLabel: 'Bไตรมาส2', qIdx: 1 },
+    { key: 'q3', label: 'ไตรมาส3', bLabel: 'Bไตรมาส3', qIdx: 2 },
+    { key: 'q4', label: 'ไตรมาส4', bLabel: 'Bไตรมาส4', qIdx: 3 }
+  ];
+
+  const allRows = [...(group.facilityRows || [])];
+  if (group.facilityTotal) allRows.push(group.facilityTotal);
+
+  const ageBtnsHtml = res.groups.map(g => {
+    const isAct = (g.key === group.key);
+    return `<button type="button" onclick="APP.cvAmpurAgeKey='${g.key}'; renderAdminAmpurCoverageDashboard(APP.coverageData, APP.cvAmpurQuarter);"
+      style="padding:7px 14px; border-radius:8px; border:1px solid ${isAct ? '#166534' : '#cbd5e1'}; background:${isAct ? '#166534' : '#ffffff'}; color:${isAct ? '#ffffff' : '#334155'}; font-family:'Kanit',sans-serif; font-size:13px; font-weight:600; cursor:pointer; transition:all .15s;">
+      ${esc(g.label)}
+    </button>`;
+  }).join('');
+
+  box.innerHTML = `
+    <div class="cv-table-card" style="margin-top:16px; border:1px solid #bbf7d0;">
+      <div class="cv-table-header" style="flex-wrap:wrap; gap:12px;">
+        <div class="cv-table-title">
+          <i class="fas fa-building" style="color:#166534;"></i>
+          <span>รายงานความครอบคลุมรายหน่วยบริการ (ระดับอำเภอ) — ${esc(group.label)}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          ${ageBtnsHtml}
+          <select id="cvAmpurQuarterSelect" onchange="APP.cvAmpurQuarter=Number(this.value)||0; renderAdminAmpurCoverageChart(APP.coverageData.groups.find(g=>g.key===APP.cvAmpurAgeKey), APP.cvAmpurQuarter);"
+            style="padding:7px 12px; border-radius:8px; border:1px solid #cbd5e1; font-family:'Kanit',sans-serif; font-size:13px; color:#1e293b; background:#fff;">
+            <option value="0" ${selQ===0?'selected':''}>กราฟ: รวมทุกไตรมาส</option>
+            <option value="1" ${selQ===1?'selected':''}>กราฟ: ไตรมาส 1</option>
+            <option value="2" ${selQ===2?'selected':''}>กราฟ: ไตรมาส 2</option>
+            <option value="3" ${selQ===3?'selected':''}>กราฟ: ไตรมาส 3</option>
+            <option value="4" ${selQ===4?'selected':''}>กราฟ: ไตรมาส 4</option>
+          </select>
+          <button type="button" class="cv-btn cv-btn-success" onclick="exportAdminAmpurCoverageExcel('${group.key}')" style="background:#166534; padding:7px 14px; font-size:12.5px;">
+            <i class="fas fa-file-excel"></i> Export Excel (${esc(group.label)})
+          </button>
+        </div>
+      </div>
+
+      <!-- กราฟแท่งเปรียบเทียบรายหน่วยบริการ -->
+      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px; margin-bottom:18px;">
+        <div style="height:360px; position:relative;">
+          <canvas id="cvAmpurChart"></canvas>
+        </div>
+      </div>
+
+      <!-- ตารางรายหน่วยบริการ รายไตรมาส (รูปแบบ Template) -->
+      <div style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:10px;">
+        <table style="width:100%; border-collapse:collapse; font-size:12.5px; font-family:'Kanit',sans-serif; white-space:nowrap;">
+          <thead>
+            <tr style="background:#166534; color:#ffffff; text-align:center;">
+              <th rowspan="3" style="position:sticky; left:0; z-index:3; background:#166534; color:#ffffff; padding:8px 12px; border:1px solid #14532d; text-align:left; min-width:250px;">หน่วยบริการ</th>
+              ${periods.map(p => `<th colspan="${1 + tplVacs.length * 2}" style="padding:7px 10px; border:1px solid #14532d; font-weight:700;">${p.label}</th>`).join('')}
+            </tr>
+            <tr style="background:#166534; color:#ffffff; text-align:center;">
+              ${periods.map(p => `
+                <th rowspan="2" style="padding:6px 8px; border:1px solid #14532d; font-weight:600;">${p.bLabel}</th>
+                ${tplVacs.map(tv => `<th colspan="2" style="padding:6px 8px; border:1px solid #14532d; font-weight:600;">${esc(tv.label)}</th>`).join('')}
+              `).join('')}
+            </tr>
+            <tr style="background:#15803d; color:#ffffff; text-align:center;">
+              ${periods.map(() => tplVacs.map(() => `
+                <th style="padding:4px 7px; border:1px solid #14532d; font-weight:600;">A</th>
+                <th style="padding:4px 7px; border:1px solid #14532d; font-weight:600;">%</th>
+              `).join('')).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${allRows.map((row, rIdx) => {
+              const isTotal = (row.hcode === 'TOTAL');
+              const rowBg = isTotal ? '#dcfce7' : (rIdx % 2 === 1 ? '#f0fdf4' : '#ffffff');
+              const fw = isTotal ? 'font-weight:700;' : 'font-weight:400;';
+              return `
+                <tr style="background:${rowBg}; ${fw} color:#0f172a;">
+                  <td style="position:sticky; left:0; z-index:2; background:${rowBg}; padding:6px 12px; border:1px solid #cbd5e1; text-align:left; font-weight:${isTotal ? '700' : '500'};">${esc(row.fullName)}</td>
+                  ${periods.map(p => {
+                    const perObj = (p.qIdx === -1) ? row.total : (row.quarters && row.quarters[p.qIdx]);
+                    const B = perObj ? perObj.B : 0;
+                    return `
+                      <td style="padding:6px 8px; border:1px solid #cbd5e1; text-align:right; font-weight:600;">${B}</td>
+                      ${tplVacs.map(tv => {
+                        const A = perObj && perObj.tplCounts ? (perObj.tplCounts[tv.key] || 0) : 0;
+                        const pct = perObj && perObj.tplPcts ? (perObj.tplPcts[tv.key] || 0) : 0;
+                        return `
+                          <td style="padding:6px 7px; border:1px solid #cbd5e1; text-align:right;">${A}</td>
+                          <td style="padding:6px 7px; border:1px solid #cbd5e1; text-align:right;">${Number(pct).toFixed(2)}</td>
+                        `;
+                      }).join('')}
+                    `;
+                  }).join('')}
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  renderAdminAmpurCoverageChart(group, selQ);
+}
+
+function renderAdminAmpurCoverageChart(group, qNum) {
+  const canvas = document.getElementById('cvAmpurChart');
+  if (!canvas || !group) return;
+  if (!APP.charts) APP.charts = {};
+  if (APP.charts.cvAmpurChart) {
+    APP.charts.cvAmpurChart.destroy();
+  }
+
+  const tplVacs = group.templateVaccines || [];
+  const rows = [];
+  if (group.facilityTotal) rows.push(group.facilityTotal);
+  if (group.facilityRows) rows.push(...group.facilityRows);
+
+  const labels = rows.map(r => {
+    if (r.hcode === 'TOTAL') return 'รวม';
+    return r.fullName.length > 14 ? r.fullName.slice(0, 14) + '...' : r.fullName;
+  });
+
+  const qIdx = (qNum >= 1 && qNum <= 4) ? (qNum - 1) : -1;
+  const qTitleText = qIdx >= 0 ? `ไตรมาส ${qNum}` : 'รวมทุกไตรมาส';
+  const chartTitle = `ความครอบคลุมของเด็ก${group.label}ที่ได้รับวัคซีนแต่ละชนิด ${qTitleText}`;
+
+  const palette = [
+    '#22a7f0', '#5b4cdb', '#10b981', '#f59e0b', '#ef4444',
+    '#06b6d4', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316',
+    '#3b82f6', '#6366f1', '#22c55e', '#eab308', '#f43f5e',
+    '#0ea5e9', '#a855f7', '#84cc16', '#d946ef', '#64748b'
+  ];
+
+  const datasets = tplVacs.map((tv, idx) => ({
+    label: tv.label,
+    data: rows.map(r => {
+      const perObj = qIdx >= 0 ? (r.quarters && r.quarters[qIdx]) : r.total;
+      return perObj && perObj.tplPcts ? Number(perObj.tplPcts[tv.key] || 0) : 0;
+    }),
+    counts: rows.map(r => {
+      const perObj = qIdx >= 0 ? (r.quarters && r.quarters[qIdx]) : r.total;
+      return {
+        A: perObj && perObj.tplCounts ? (perObj.tplCounts[tv.key] || 0) : 0,
+        B: perObj ? (perObj.B || 0) : 0
+      };
+    }),
+    backgroundColor: palette[idx % palette.length],
+    borderRadius: 3,
+    barPercentage: 0.82,
+    categoryPercentage: 0.72
+  }));
+
+  const ampurBarValueLabels = {
+    id: 'ampurBarValueLabels',
+    afterDatasetsDraw(chart) {
+      if (chart.data.datasets.length > 3) return;
+      const { ctx } = chart;
+      ctx.save();
+      ctx.font = '600 10px Kanit, sans-serif';
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      chart.data.datasets.forEach((ds, dsIdx) => {
+        const meta = chart.getDatasetMeta(dsIdx);
+        if (meta.hidden) return;
+        meta.data.forEach((bar, i) => {
+          const val = Number(ds.data[i] || 0);
+          const text = val.toFixed(2);
+          const yPos = Math.max(bar.y - 3, chart.chartArea.top + 11);
+          ctx.fillText(text, bar.x, yPos);
+        });
+      });
+      ctx.restore();
+    }
+  };
+
+  APP.charts.cvAmpurChart = new Chart(canvas, {
+    type: 'bar',
+    data: { labels, datasets },
+    plugins: [ampurBarValueLabels],
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { top: 20 } },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        title: {
+          display: true,
+          text: chartTitle,
+          font: { size: 15, weight: '700', family: 'Kanit' },
+          color: '#1e293b',
+          padding: { bottom: 14 }
+        },
+        legend: {
+          position: 'right',
+          labels: {
+            boxWidth: 12,
+            boxHeight: 12,
+            usePointStyle: true,
+            pointStyle: 'circle',
+            font: { size: 12, family: 'Kanit' }
+          }
+        },
+        tooltip: {
+          backgroundColor: 'rgba(15, 23, 42, 0.95)',
+          titleFont: { size: 13, weight: 'bold', family: 'Kanit' },
+          bodyFont: { size: 12, family: 'Kanit' },
+          padding: 10,
+          callbacks: {
+            title: (items) => {
+              if (!items.length) return '';
+              const r = rows[items[0].dataIndex];
+              return r ? r.fullName : items[0].label;
+            },
+            label: (ctx) => {
+              const ds = ctx.dataset;
+              const cnt = ds.counts && ds.counts[ctx.dataIndex];
+              const pct = Number(ctx.parsed.y || 0).toFixed(2);
+              return cnt ? ` ${ds.label}: ${pct}% (${cnt.A}/${cnt.B})` : ` ${ds.label}: ${pct}%`;
+            }
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          max: 100,
+          ticks: {
+            stepSize: 25,
+            font: { family: 'Kanit', size: 12 },
+            color: '#475569'
+          },
+          grid: { color: '#e2e8f0' }
+        },
+        x: {
+          grid: { display: false },
+          ticks: {
+            maxRotation: 0,
+            minRotation: 0,
+            autoSkip: false,
+            font: { family: 'Kanit', size: 11 },
+            color: '#334155'
+          }
+        }
+      }
+    }
+  });
+}
+
+async function exportAdminAmpurCoverageExcel(ageKey) {
+  const res = APP.coverageData;
+  if (!res || !res.groups) {
+    showAlert('กรุณาประมวลผลข้อมูลก่อนส่งออก', 'warning');
+    return;
+  }
+  const group = res.groups.find(g => g.key === (ageKey || APP.cvAmpurAgeKey)) || res.groups[0];
+  if (typeof XLSX === 'undefined') {
+    showAlert('ไม่พบไลบรารี XLSX สำหรับส่งออกไฟล์', 'error');
+    return;
+  }
+  const tplVacs = group.templateVaccines || [];
+  const periods = [
+    { label: 'รวม', bLabel: 'Bรวม', qIdx: -1 },
+    { label: 'ไตรมาส1', bLabel: 'Bไตรมาส1', qIdx: 0 },
+    { label: 'ไตรมาส2', bLabel: 'Bไตรมาส2', qIdx: 1 },
+    { label: 'ไตรมาส3', bLabel: 'Bไตรมาส3', qIdx: 2 },
+    { label: 'ไตรมาส4', bLabel: 'Bไตรมาส4', qIdx: 3 }
+  ];
+
+  const r1 = ['หน่วยบริการ'];
+  const r2 = [''];
+  const r3 = [''];
+  const merges = [{ s: { r: 0, c: 0 }, e: { r: 2, c: 0 } }];
+  let col = 1;
+  periods.forEach(p => {
+    const span = 1 + tplVacs.length * 2;
+    r1.push(p.label);
+    for (let k = 1; k < span; k++) r1.push('');
+    merges.push({ s: { r: 0, c: col }, e: { r: 0, c: col + span - 1 } });
+
+    r2.push(p.bLabel);
+    r3.push('');
+    merges.push({ s: { r: 1, c: col }, e: { r: 2, c: col } });
+    let vc = col + 1;
+    tplVacs.forEach(tv => {
+      r2.push(tv.label, '');
+      r3.push('A', '%');
+      merges.push({ s: { r: 1, c: vc }, e: { r: 1, c: vc + 1 } });
+      vc += 2;
+    });
+    col += span;
+  });
+
+  const aoa = [r1, r2, r3];
+  const allRows = [...(group.facilityRows || [])];
+  if (group.facilityTotal) allRows.push(group.facilityTotal);
+  allRows.forEach(row => {
+    const line = [row.fullName];
+    periods.forEach(p => {
+      const perObj = (p.qIdx === -1) ? row.total : (row.quarters && row.quarters[p.qIdx]);
+      line.push(perObj ? perObj.B : 0);
+      tplVacs.forEach(tv => {
+        const A = perObj && perObj.tplCounts ? (perObj.tplCounts[tv.key] || 0) : 0;
+        const pct = perObj && perObj.tplPcts ? Number(perObj.tplPcts[tv.key] || 0) : 0;
+        line.push(A, parseFloat(pct.toFixed(2)));
+      });
+    });
+    aoa.push(line);
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!merges'] = merges;
+  XLSX.utils.book_append_sheet(wb, ws, group.label);
+  XLSX.writeFile(wb, `ความครอบคลุมวัคซีน_${group.label}_รายหน่วยบริการ_รายไตรมาส.xlsx`);
 }
 
 
