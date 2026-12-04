@@ -4846,6 +4846,54 @@
 }
 .import-dataset-tag.data { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
 .import-dataset-tag.appt { background: #f8fafc; color: #1d4ed8; border: 1px solid #bfdbfe; }
+
+/* ============================================================
+   VCC DARK MODE & MOBILE FIELD UX
+   ============================================================ */
+body.vcc-dark {
+    background: #0b1120 !important;
+    color: #e2e8f0 !important;
+}
+body.vcc-dark .main-content,
+body.vcc-dark #coveragePage,
+body.vcc-dark .page {
+    background: #0b1120 !important;
+    color: #e2e8f0 !important;
+}
+body.vcc-dark .top-bar,
+body.vcc-dark .chart-card,
+body.vcc-dark .stat-card,
+body.vcc-dark .map-container,
+body.vcc-dark .cv-header-card,
+body.vcc-dark .cv-stat-card,
+body.vcc-dark .cv-chart-card,
+body.vcc-dark .cv-table-card,
+body.vcc-dark .vcc-modal-card {
+    background: #1e293b !important;
+    color: #f1f5f9 !important;
+    border-color: #334155 !important;
+}
+body.vcc-dark h1, body.vcc-dark h2, body.vcc-dark h3, body.vcc-dark h4,
+body.vcc-dark .page-title, body.vcc-dark .cv-stat-number {
+    color: #f8fafc !important;
+}
+body.vcc-dark select, body.vcc-dark input, body.vcc-dark textarea {
+    background: #0f172a !important;
+    color: #f1f5f9 !important;
+    border-color: #334155 !important;
+}
+body.vcc-dark table td {
+    border-color: #334155 !important;
+}
+@media (max-width: 768px) {
+    .table-responsive, .dataTables_wrapper {
+        border-radius: 12px;
+        -webkit-overflow-scrolling: touch;
+    }
+    .vcc-smart-tools-strip {
+        grid-template-columns: 1fr !important;
+    }
+}
     </style>
 </head>
 <body>
@@ -10390,22 +10438,34 @@
             };
         }
 
-        // Health facility tracking
+        // Health facility tracking (รองรับ Offline Queue สำหรับการลงพื้นที่)
         if (fnName === 'updateChildStatus') {
             const trackingPayload = args[0] || {};
+            if (typeof navigator !== 'undefined' && navigator.onLine === false && typeof queueOfflineTracking === 'function') {
+                queueOfflineTracking(trackingPayload);
+                return { success: true, offlineQueued: true, message: 'บันทึกในคิวออฟไลน์แล้ว (จะซิงค์อัตโนมัติเมื่อออนไลน์)' };
+            }
             const childIdVal = Number(String(trackingPayload.cid || trackingPayload.hn || trackingPayload.id || 0).replace(/\D/g, '')) || 0;
-            const { error } = await supabaseClient.from('VCC_tracking').insert([{
-                ChildId: childIdVal,
-                ChildName: trackingPayload.fullname || '-',
-                Village: trackingPayload.village || '-',
-                Status: trackingPayload.status || '-',
-                Remarks: trackingPayload.notes || trackingPayload.remarks || '-',
-                VisitDate: new Date().toISOString().slice(0, 10),
-                Reporter: APP.currentUser ? APP.currentUser.username : 'officer',
-                Timestamp: new Date().toISOString()
-            }]);
-            if (error) return { success: false, message: error.message };
-            return { success: true, message: 'อัปเดตสถานะเด็กสำเร็จ' };
+            try {
+                const { error } = await supabaseClient.from('VCC_tracking').insert([{
+                    ChildId: childIdVal,
+                    ChildName: trackingPayload.fullname || '-',
+                    Village: trackingPayload.village || '-',
+                    Status: trackingPayload.status || '-',
+                    Remarks: trackingPayload.notes || trackingPayload.remarks || '-',
+                    VisitDate: new Date().toISOString().slice(0, 10),
+                    Reporter: APP.currentUser ? APP.currentUser.username : 'officer',
+                    Timestamp: new Date().toISOString()
+                }]);
+                if (error) return { success: false, message: error.message };
+                return { success: true, message: 'อัปเดตสถานะเด็กสำเร็จ' };
+            } catch (netErr) {
+                if (typeof queueOfflineTracking === 'function') {
+                    queueOfflineTracking(trackingPayload);
+                    return { success: true, offlineQueued: true, message: 'เครือข่ายขัดข้อง — บันทึกในคิวออฟไลน์แล้ว' };
+                }
+                return { success: false, message: netErr.message };
+            }
         }
 
         // 28. บันทึกผลการฉีดวัคซีนแบบกลุ่ม (Batch Record Vaccination)
@@ -13735,11 +13795,39 @@ function updateBottomNavActive(page) {
             </div>
 
             <!-- 📊 4 KPI CARDS -->
-            <div class="stats-grid" style="margin-bottom:20px;">
+            <div class="stats-grid" style="margin-bottom:18px;">
                 ${renderModernKpiCard('#0284c7', 'fas fa-child', 'เด็ก 0-5 ปีทั้งหมด', totalChildrenVal, 'คน', 'ในเขตรับผิดชอบ (Type 1, 3)', 100, 'children')}
                 ${renderModernKpiCard('#10b981', 'fas fa-check-circle', 'มาตามนัดปกติ/ครบเกณฑ์', onTimeTotalVal, 'คน', `คิดเป็น ${onTimePct}% ของทั้งหมด`, onTimePct, 'children')}
                 ${renderModernKpiCard('#f59e0b', 'fas fa-calendar-alt', (s && s.apptMonthLabel) || 'นัดหมายเดือนนี้', appointmentsThisMonth, 'นัด', `นัดวันนี้ ${appointmentsToday} ราย`, apptPctBar, 'appointments')}
                 ${renderModernKpiCard('#ef4444', 'fas fa-exclamation-triangle', 'ขาดนัดปัจจุบัน', missedVal, 'คน', `ต้องเร่งติดตาม ${missedPct}%`, missedPct, 'missing')}
+            </div>
+
+            <!-- 🧠 SMART PUBLIC HEALTH TOOLS STRIP -->
+            <div class="vcc-smart-tools-strip" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-bottom:20px;">
+                <button type="button" onclick="if(typeof openDataQualityModal==='function') openDataQualityModal()"
+                        style="text-align:left; background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:14px 16px; display:flex; align-items:center; gap:12px; cursor:pointer; box-shadow:0 2px 8px rgba(15,23,42,0.04); font-family:'Kanit',sans-serif;">
+                    <div style="width:40px; height:40px; border-radius:10px; background:#eff6ff; color:#1d4ed8; display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0;"><i class="fas fa-stethoscope"></i></div>
+                    <div>
+                        <div style="font-size:13.5px; font-weight:700; color:#0f172a;">ตรวจคุณภาพข้อมูล (Data Quality)</div>
+                        <div style="font-size:12px; color:#64748b;">สแกน CID ผิดรูปแบบ / ข้อมูลซ้ำข้าม รพ.สต.</div>
+                    </div>
+                </button>
+                <button type="button" onclick="if(typeof openVaccineForecastModal==='function') openVaccineForecastModal()"
+                        style="text-align:left; background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:14px 16px; display:flex; align-items:center; gap:12px; cursor:pointer; box-shadow:0 2px 8px rgba(15,23,42,0.04); font-family:'Kanit',sans-serif;">
+                    <div style="width:40px; height:40px; border-radius:10px; background:#f0fdf4; color:#0D9488; display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0;"><i class="fas fa-syringe"></i></div>
+                    <div>
+                        <div style="font-size:13.5px; font-weight:700; color:#0f172a;">คาดการณ์วัคซีนล่วงหน้า 30 วัน</div>
+                        <div style="font-size:12px; color:#64748b;">คำนวณจำนวนโดสที่ต้องเตรียม + สำรอง 10%</div>
+                    </div>
+                </button>
+                <button type="button" onclick="if(typeof openProactiveReminderModal==='function') openProactiveReminderModal()"
+                        style="text-align:left; background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:14px 16px; display:flex; align-items:center; gap:12px; cursor:pointer; box-shadow:0 2px 8px rgba(15,23,42,0.04); font-family:'Kanit',sans-serif;">
+                    <div style="width:40px; height:40px; border-radius:10px; background:#fffbeb; color:#d97706; display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0;"><i class="fas fa-bell"></i></div>
+                    <div>
+                        <div style="font-size:13.5px; font-weight:700; color:#0f172a;">สรุปแจ้งเตือนนัดวันพรุ่งนี้</div>
+                        <div style="font-size:12px; color:#64748b;">คัดลอกรายชื่อส่ง อสม. / กลุ่ม LINE ทันที</div>
+                    </div>
+                </button>
             </div>
 
             <!-- 📈 CHARTS ROW -->
@@ -34716,5 +34804,6 @@ window.exportDtpBySchoolExcel = async function() {
 <!-- Vaccine History Certificate Dedicated Print Container -->
 <div id="vacHistoryPrintArea" class="vac-history-print-area"></div>
 
+<script src="js/vcc-modern-features.js"></script>
 </body>
 </html>
