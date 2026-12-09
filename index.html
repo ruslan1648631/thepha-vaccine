@@ -30038,29 +30038,49 @@ async function loadDtpReportPage() {
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-top:12px;">
                     <div style="background:white; border-radius:10px; padding:10px 14px; border:1px solid #fee2e2; border-left:4px solid #ef4444;">
-                        <div style="font-size:11px; font-weight:700; color:#dc2626;">เข็มที่ 1 (DTP1)</div>
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <div style="font-size:11px; font-weight:700; color:#dc2626;">เข็มที่ 1 (DTP1)</div>
+                            <span id="dtpCardPct1" style="font-size:11.5px; font-weight:700; padding:1px 7px; border-radius:999px; background:#f1f5f9; color:#64748b;">-</span>
+                        </div>
                         <div style="font-size:13px; font-weight:700; color:#1e293b;">DTP-HB-Hib 1</div>
                         <div style="font-size:11.5px; color:#64748b; margin-top:2px;">อายุครบ <strong>2 เดือน</strong></div>
+                        <div id="dtpCardStat1" style="margin-top:6px; padding-top:6px; border-top:1px dashed #fee2e2; font-size:11.5px; color:#334155;">ผลงาน/เป้า: <strong>0/0</strong></div>
                     </div>
                     <div style="background:white; border-radius:10px; padding:10px 14px; border:1px solid #fee2e2; border-left:4px solid #f97316;">
-                        <div style="font-size:11px; font-weight:700; color:#ea580c;">เข็มที่ 2 (DTP2)</div>
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <div style="font-size:11px; font-weight:700; color:#ea580c;">เข็มที่ 2 (DTP2)</div>
+                            <span id="dtpCardPct2" style="font-size:11.5px; font-weight:700; padding:1px 7px; border-radius:999px; background:#f1f5f9; color:#64748b;">-</span>
+                        </div>
                         <div style="font-size:13px; font-weight:700; color:#1e293b;">DTP-HB-Hib 2</div>
                         <div style="font-size:11.5px; color:#64748b; margin-top:2px;">อายุครบ <strong>4 เดือน</strong></div>
+                        <div id="dtpCardStat2" style="margin-top:6px; padding-top:6px; border-top:1px dashed #ffedd5; font-size:11.5px; color:#334155;">ผลงาน/เป้า: <strong>0/0</strong></div>
                     </div>
                     <div style="background:white; border-radius:10px; padding:10px 14px; border:1px solid #fee2e2; border-left:4px solid #eab308;">
-                        <div style="font-size:11px; font-weight:700; color:#ca8a04;">เข็มที่ 3 (DTP3)</div>
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <div style="font-size:11px; font-weight:700; color:#ca8a04;">เข็มที่ 3 (DTP3)</div>
+                            <span id="dtpCardPct3" style="font-size:11.5px; font-weight:700; padding:1px 7px; border-radius:999px; background:#f1f5f9; color:#64748b;">-</span>
+                        </div>
                         <div style="font-size:13px; font-weight:700; color:#1e293b;">DTP-HB-Hib 3</div>
                         <div style="font-size:11.5px; color:#64748b; margin-top:2px;">อายุครบ <strong>6 เดือน</strong></div>
+                        <div id="dtpCardStat3" style="margin-top:6px; padding-top:6px; border-top:1px dashed #fef9c3; font-size:11.5px; color:#334155;">ผลงาน/เป้า: <strong>0/0</strong></div>
                     </div>
                     <div style="background:white; border-radius:10px; padding:10px 14px; border:1px solid #fee2e2; border-left:4px solid #8b5cf6;">
-                        <div style="font-size:11px; font-weight:700; color:#7c3aed;">เข็มที่ 4 (DTP4 Booster 1)</div>
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <div style="font-size:11px; font-weight:700; color:#7c3aed;">เข็มที่ 4 (DTP4 Booster 1)</div>
+                            <span id="dtpCardPct4" style="font-size:11.5px; font-weight:700; padding:1px 7px; border-radius:999px; background:#f1f5f9; color:#64748b;">-</span>
+                        </div>
                         <div style="font-size:13px; font-weight:700; color:#1e293b;">DTP 4</div>
                         <div style="font-size:11.5px; color:#64748b; margin-top:2px;">อายุครบ <strong>1 ปี 6 เดือน</strong></div>
+                        <div id="dtpCardStat4" style="margin-top:6px; padding-top:6px; border-top:1px dashed #ede9fe; font-size:11.5px; color:#334155;">ผลงาน/เป้า: <strong>0/0</strong></div>
                     </div>
                     <div style="background:white; border-radius:10px; padding:10px 14px; border:1px solid #fee2e2; border-left:4px solid #0284c7;">
-                        <div style="font-size:11px; font-weight:700; color:#0284c7;">เข็มที่ 5 (DTP5 Booster 2)</div>
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <div style="font-size:11px; font-weight:700; color:#0284c7;">เข็มที่ 5 (DTP5 Booster 2)</div>
+                            <span id="dtpCardPct5" style="font-size:11.5px; font-weight:700; padding:1px 7px; border-radius:999px; background:#f1f5f9; color:#64748b;">-</span>
+                        </div>
                         <div style="font-size:13px; font-weight:700; color:#1e293b;">DTP 5</div>
                         <div style="font-size:11.5px; color:#64748b; margin-top:2px;">อายุครบ <strong>4 ปี</strong></div>
+                        <div id="dtpCardStat5" style="margin-top:6px; padding-top:6px; border-top:1px dashed #e0f2fe; font-size:11.5px; color:#334155;">ผลงาน/เป้า: <strong>0/0</strong></div>
                     </div>
                 </div>
             </div>
@@ -30464,6 +30484,7 @@ function updateDtpStats(list) {
     let refusedCount = 0;
     let notDueCount = 0;
     let d1Count = 0, d2Count = 0, d3Count = 0, d4Count = 0, d5Count = 0, zeroDoseCount = 0;
+    let d1T = 0, d1A = 0, d2T = 0, d2A = 0, d3T = 0, d3A = 0, d4T = 0, d4A = 0, d5T = 0, d5A = 0;
 
     (list || []).forEach(c => {
         if (c.statusCode === 'missed') {
@@ -30476,13 +30497,13 @@ function updateDtpStats(list) {
             notDueCount++;
         }
 
-        // ตรวจสอบรายเข็ม
+        // ตรวจสอบรายเข็ม (ขาด, เป้าหมาย, ผลงาน)
         if (isDtpZeroDose(c)) zeroDoseCount++;
-        if (c.dtp1 && c.dtp1.isDue && !c.dtp1.given) d1Count++;
-        if (c.dtp2 && c.dtp2.isDue && !c.dtp2.given) d2Count++;
-        if (c.dtp3 && c.dtp3.isDue && !c.dtp3.given) d3Count++;
-        if (c.dtp4 && c.dtp4.isDue && !c.dtp4.given) d4Count++;
-        if (c.dtp5 && c.dtp5.isDue && !c.dtp5.given) d5Count++;
+        if (c.dtp1 && c.dtp1.isDue) { d1T++; if (c.dtp1.given) d1A++; else d1Count++; }
+        if (c.dtp2 && c.dtp2.isDue) { d2T++; if (c.dtp2.given) d2A++; else d2Count++; }
+        if (c.dtp3 && c.dtp3.isDue) { d3T++; if (c.dtp3.given) d3A++; else d3Count++; }
+        if (c.dtp4 && c.dtp4.isDue) { d4T++; if (c.dtp4.given) d4A++; else d4Count++; }
+        if (c.dtp5 && c.dtp5.isDue) { d5T++; if (c.dtp5.given) d5A++; else d5Count++; }
     });
 
     const setHtml = (id, html) => {
@@ -30506,6 +30527,30 @@ function updateDtpStats(list) {
     setHtml('dtpDose3Count', d3Count);
     setHtml('dtpDose4Count', d4Count);
     setHtml('dtpDose5Count', d5Count);
+
+    const updateDoseCard = (idx, a, t) => {
+        const pctEl = document.getElementById('dtpCardPct' + idx);
+        const statEl = document.getElementById('dtpCardStat' + idx);
+        const pct = t > 0 ? ((a / t) * 100).toFixed(1) : '0.0';
+        const pNum = Number(pct);
+        const clr = pNum >= 90 ? '#15803d' : (pNum >= 80 ? '#b45309' : '#b91c1c');
+        const bg  = pNum >= 90 ? '#dcfce7' : (pNum >= 80 ? '#fef3c7' : '#fee2e2');
+        if (pctEl) {
+            pctEl.textContent = t > 0 ? pct + '%' : '-';
+            pctEl.style.color = t > 0 ? clr : '#64748b';
+            pctEl.style.background = t > 0 ? bg : '#f1f5f9';
+        }
+        if (statEl) {
+            statEl.innerHTML = `ผลงาน/เป้า: <strong style="color:#0f172a;">${a.toLocaleString()} / ${t.toLocaleString()}</strong> คน` +
+                `<div style="height:4px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin-top:4px;">` +
+                `<div style="height:100%; width:${Math.min(100, pNum)}%; background:${clr}; border-radius:999px;"></div></div>`;
+        }
+    };
+    updateDoseCard(1, d1A, d1T);
+    updateDoseCard(2, d2A, d2T);
+    updateDoseCard(3, d3A, d3T);
+    updateDoseCard(4, d4A, d4T);
+    updateDoseCard(5, d5A, d5T);
 
     renderDtpFacilitySummary(list);
 }
