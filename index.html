@@ -1194,11 +1194,19 @@
         }
         
         .menu-toggle {
-            display: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             cursor: pointer;
-            font-size: 22px;
-            color: #555;
-            padding: 4px 8px;
+            font-size: 20px;
+            color: #475569;
+            padding: 6px 10px;
+            border-radius: 8px;
+            transition: background 0.2s, color 0.2s;
+        }
+        .menu-toggle:hover {
+            background: #f1f5f9;
+            color: #0F4C81;
         }
         
         .top-bar-left {
@@ -13416,9 +13424,26 @@ async function warmUpBackend() {
     function initSidebar() {
         const menuToggle = document.getElementById('menuToggle');
         const sidebar = document.getElementById('sidebar');
+        const mainContent = document.getElementById('mainContent');
 
+        // คืนค่าสถานะการซ่อนเมนูบน Desktop จาก localStorage
+        try {
+            if (window.innerWidth > 768 && localStorage.getItem('vcc_sidebar_collapsed') === '1') {
+                sidebar.classList.add('collapsed');
+                if (mainContent) mainContent.classList.add('expanded');
+            }
+        } catch (e) {}
+
+        menuToggle.title = 'ซ่อน/แสดงเมนูด้านข้าง';
         menuToggle.addEventListener('click', function() {
-            sidebar.classList.toggle('show');
+            if (window.innerWidth <= 768) {
+                sidebar.classList.toggle('show');
+            } else {
+                const isCollapsed = sidebar.classList.toggle('collapsed');
+                if (mainContent) mainContent.classList.toggle('expanded', isCollapsed);
+                try { localStorage.setItem('vcc_sidebar_collapsed', isCollapsed ? '1' : '0'); } catch (e) {}
+                setTimeout(() => { window.dispatchEvent(new Event('resize')); }, 320);
+            }
         });
 
         document.addEventListener('click', function(e) {
