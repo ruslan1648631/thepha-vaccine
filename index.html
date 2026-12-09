@@ -9207,7 +9207,9 @@ body.vcc-dark table td {
             Object.keys(HEALTH_FACILITIES).forEach(code => {
                 const name = HEALTH_FACILITIES[code];
                 facilityMapStats[code] = { code, name, total: 0, onTime: 0, complete: 0, missed: 0, rate: 0 };
-                dtpFacilityStats[code] = makeDtpFacRow(code, name);
+                if (code !== '11390') {
+                    dtpFacilityStats[code] = makeDtpFacRow(code, name);
+                }
             });
 
             inAreaChildren.forEach(row => {
@@ -11788,7 +11790,8 @@ function renderPublicDtpFacilitySummary(summaryData) {
     const wrap = document.getElementById('publicDtpSummaryWrap');
     const zeroBadge = document.getElementById('publicDtpZeroBadge');
     if (!wrap) return;
-    const rows = (summaryData && summaryData.rows) ? summaryData.rows : [];
+    const rawRows = (summaryData && summaryData.rows) ? summaryData.rows : [];
+    const rows = rawRows.filter(r => String(r.code || '').trim() !== '11390');
     const grand = summaryData ? summaryData.total : null;
     if (zeroBadge && grand) {
         zeroBadge.textContent = `Zero Dose รวม: ${Number(grand.zeroDose || 0).toLocaleString()} คน`;
