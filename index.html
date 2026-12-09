@@ -5243,7 +5243,6 @@ body.vcc-dark table td {
         '09499': 'รพ.สต.สะกอม',
         '09500': 'รพ.สต.ท่าแมงลัก',
         '11915': 'รพ.สต.ทุ่งโดน',
-        '11390': 'รพ.เทพา',
         '15107': 'PCU2',
         '15109': 'PCU1'
     };
@@ -10297,7 +10296,6 @@ body.vcc-dark table td {
                 { hcode: '09498', fullName: '09498:โรงพยาบาลส่งเสริมสุขภาพตำบลวังใหญ่' },
                 { hcode: '09499', fullName: '09499:โรงพยาบาลส่งเสริมสุขภาพตำบลสะกอม' },
                 { hcode: '09500', fullName: '09500:โรงพยาบาลส่งเสริมสุขภาพตำบลท่าแมงลัก' },
-                { hcode: '11390', fullName: '11390:โรงพยาบาลเทพา' },
                 { hcode: '11915', fullName: '11915:โรงพยาบาลส่งเสริมสุขภาพตำบลทุ่งโดน' },
                 { hcode: '15107', fullName: '15107:คลินิกเวชปฏิบัติครอบครัว ศูนย์ 2' },
                 { hcode: '15109', fullName: '15109:คลินิกเวชปฏิบัติครอบครัว ศูนย์ 1' }
@@ -11705,7 +11703,7 @@ async function loadPublicDashboard(forceRefresh = false) {
     const loadingEl = document.getElementById('publicLoading');
     const dataEl = document.getElementById('publicData');
 
-    const CACHE_KEY = 'vcc_pub_dash_cache_v3';
+    const CACHE_KEY = 'vcc_pub_dash_cache_v4';
     const CACHE_TTL = 5 * 60 * 1000;
     if (!forceRefresh) {
         try {
@@ -12083,7 +12081,6 @@ function renderPublicFacilitiesTable(facilities) {
         '09499': 'รพ.สต.สะกอม',
         '09500': 'รพ.สต.ท่าแมงลัก',
         '11915': 'รพ.สต.ทุ่งโดน',
-        '11390': 'รพ.เทพา',
         '15107': 'PCU2',
         '15109': 'PCU1'
     };
@@ -12107,8 +12104,8 @@ function renderPublicFacilitiesTable(facilities) {
         const rawName = String(f.name || '').trim();
         const codeNoZero = rawCode.replace(/^0+/, '');
 
-        // Exclude SSO Thepha
-        if (codeNoZero === '860' || rawName.includes('สสอ') || rawName.includes('สาธารณสุข')) {
+        // Exclude SSO Thepha and รพ.เทพา (11390)
+        if (codeNoZero === '860' || codeNoZero === '11390' || rawName.includes('สสอ') || rawName.includes('สาธารณสุข') || rawName.includes('รพ.เทพา') || rawName.includes('โรงพยาบาลเทพา')) {
             return;
         }
 
