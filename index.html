@@ -6646,16 +6646,28 @@ body.vcc-dark table td {
             };
             const data = await fetchAllFromTable('data', '*', filterBuilder);
 
+            // ดึงสถานะล่าสุดของเด็กแต่ละคนจาก VCC_tracking (เรียงตามเวลาเก่า->ใหม่ เพื่อให้สถานะล่าสุดทับของเดิม)
             const refusedSet = new Set();
+            const latestTrackingMap = new Map();
             try {
                 const { data: tData } = await supabaseClient
                     .from('VCC_tracking')
-                    .select('ChildId, ChildName, Status')
-                    .eq('Status', 'ปฏิเสธวัคซีน');
+                    .select('ChildId, ChildName, Status, Remarks, Timestamp')
+                    .order('Timestamp', { ascending: true });
                 if (tData) {
                     tData.forEach(t => {
-                        if (t.ChildId) refusedSet.add(String(t.ChildId).trim());
-                        if (t.ChildName) refusedSet.add(String(t.ChildName).trim());
+                        const st = String(t.Status || '').trim();
+                        if (!st || st === '-') return;
+                        const idKey = t.ChildId ? String(t.ChildId).trim() : '';
+                        const nameKey = t.ChildName ? String(t.ChildName).trim() : '';
+                        const rec = { status: st, remarks: String(t.Remarks || '') };
+                        if (idKey && idKey !== '0') latestTrackingMap.set('ID_' + idKey, rec);
+                        if (nameKey && nameKey !== '-') latestTrackingMap.set('NAME_' + nameKey, rec);
+                    });
+                    latestTrackingMap.forEach((rec, key) => {
+                        if (rec.status === 'ปฏิเสธวัคซีน' || rec.status === 'ปฏิเสธ') {
+                            refusedSet.add(key.replace(/^(ID_|NAME_)/, ''));
+                        }
                     });
                 }
             } catch (tErr) {}
@@ -6723,6 +6735,20 @@ body.vcc-dark table td {
                 const rowId = row.CID || row.cid || row.ID || row.id || row['\u0E40\u0E25\u0E02\u0E1A\u0E31\u0E15\u0E23'] || '-';
                 const rowHn = row.HN || row.hn || row['\u0E23\u0E2B\u0E31\u0E2A'] || '-';
                 const rowName = row.fullname || row['\u0E0A\u0E37\u0E48\u0E2D-\u0E2A\u0E01\u0E38\u0E25'] || row.childname || row['\u0E0A\u0E37\u0E48\u0E2D'] || '-';
+
+                // ตรวจสอบสถานะล่าสุดที่เจ้าหน้าที่กดแก้ไขจากตาราง
+                const cleanRowId = String(rowId).replace(/\D/g, '').trim();
+                const trRec = (cleanRowId && latestTrackingMap.get('ID_' + cleanRowId))
+                    || (rowId && rowId !== '-' && latestTrackingMap.get('ID_' + String(rowId).trim()))
+                    || (rowHn && rowHn !== '-' && latestTrackingMap.get('ID_' + String(rowHn).trim()))
+                    || (rowName && rowName !== '-' && latestTrackingMap.get('NAME_' + String(rowName).trim()));
+                let finalStatus = evalRes.status;
+                if (trRec && trRec.remarks && trRec.remarks.includes('[ปรับสถานะ]')) {
+                    const allowedStatuses = ['ตามนัดปกติ', 'ขาดนัด', 'ปฏิเสธวัคซีน', 'ครบตามเกณฑ์'];
+                    if (allowedStatuses.includes(trRec.status)) {
+                        finalStatus = trRec.status;
+                    }
+                }
                 const rowHcode = (row.hcode !== undefined && row.hcode !== null) ? String(row.hcode).trim() : '-';
                 const rowHname = row.hname || getFacilityDisplayName(rowHcode, row.hospital || row['\u0E2A\u0E16\u0E32\u0E19\u0E1E\u0E22\u0E32\u0E1A\u0E32\u0E25']);
                 const rowDob = row.DOB || row.dob || row.birthdate || row['\u0E27/\u0E14/\u0E1B\u0E40\u0E01\u0E34\u0E14'] || row['\u0E27\u0E31\u0E19\u0E40\u0E01\u0E34\u0E14'] || '-';
@@ -6746,7 +6772,7 @@ body.vcc-dark table td {
                     asm: row.VHV || row.vhv || row.asm || row['\u0E2D\u0E2A\u0E21.'] || row['\u0E2D\u0E2A\u0E21'] || '-',
                     phone: row.phone || row['\u0E42\u0E17\u0E23\u0E28\u0E31\u0E1E\u0E17\u0E4C'] || '-',
                     gps: row.GPS || row.gps || row['\u0E1E\u0E34\u0E01\u0E31\u0E14'] || row.lat_lng || '-',
-                    status: evalRes.status,
+                    status: finalStatus,
                     missingVaccines: evalRes.missingVaccines,
                     school: (function() {
                         const rSch = String(row.school || '').trim();
@@ -6931,16 +6957,28 @@ body.vcc-dark table td {
             }
 
             // ดึงกลุ่มปฏิเสธวัคซีน
+            // ดึงสถานะล่าสุดของเด็กแต่ละคนจาก VCC_tracking (เรียงตามเวลาเก่า->ใหม่ เพื่อให้สถานะล่าสุดทับของเดิม)
             const refusedSet = new Set();
+            const latestTrackingMap = new Map();
             try {
                 const { data: tData } = await supabaseClient
                     .from('VCC_tracking')
-                    .select('ChildId, ChildName, Status')
-                    .eq('Status', 'ปฏิเสธวัคซีน');
+                    .select('ChildId, ChildName, Status, Remarks, Timestamp')
+                    .order('Timestamp', { ascending: true });
                 if (tData) {
                     tData.forEach(t => {
-                        if (t.ChildId) refusedSet.add(String(t.ChildId).trim());
-                        if (t.ChildName) refusedSet.add(String(t.ChildName).trim());
+                        const st = String(t.Status || '').trim();
+                        if (!st || st === '-') return;
+                        const idKey = t.ChildId ? String(t.ChildId).trim() : '';
+                        const nameKey = t.ChildName ? String(t.ChildName).trim() : '';
+                        const rec = { status: st, remarks: String(t.Remarks || '') };
+                        if (idKey && idKey !== '0') latestTrackingMap.set('ID_' + idKey, rec);
+                        if (nameKey && nameKey !== '-') latestTrackingMap.set('NAME_' + nameKey, rec);
+                    });
+                    latestTrackingMap.forEach((rec, key) => {
+                        if (rec.status === 'ปฏิเสธวัคซีน' || rec.status === 'ปฏิเสธ') {
+                            refusedSet.add(key.replace(/^(ID_|NAME_)/, ''));
+                        }
                     });
                 }
             } catch (tErr) {}
@@ -7993,16 +8031,28 @@ body.vcc-dark table td {
                 }
             }
 
+            // ดึงสถานะล่าสุดของเด็กแต่ละคนจาก VCC_tracking (เรียงตามเวลาเก่า->ใหม่ เพื่อให้สถานะล่าสุดทับของเดิม)
             const refusedSet = new Set();
+            const latestTrackingMap = new Map();
             try {
                 const { data: tData } = await supabaseClient
                     .from('VCC_tracking')
-                    .select('ChildId, ChildName, Status')
-                    .eq('Status', 'ปฏิเสธวัคซีน');
+                    .select('ChildId, ChildName, Status, Remarks, Timestamp')
+                    .order('Timestamp', { ascending: true });
                 if (tData) {
                     tData.forEach(t => {
-                        if (t.ChildId) refusedSet.add(String(t.ChildId).trim());
-                        if (t.ChildName) refusedSet.add(String(t.ChildName).trim());
+                        const st = String(t.Status || '').trim();
+                        if (!st || st === '-') return;
+                        const idKey = t.ChildId ? String(t.ChildId).trim() : '';
+                        const nameKey = t.ChildName ? String(t.ChildName).trim() : '';
+                        const rec = { status: st, remarks: String(t.Remarks || '') };
+                        if (idKey && idKey !== '0') latestTrackingMap.set('ID_' + idKey, rec);
+                        if (nameKey && nameKey !== '-') latestTrackingMap.set('NAME_' + nameKey, rec);
+                    });
+                    latestTrackingMap.forEach((rec, key) => {
+                        if (rec.status === 'ปฏิเสธวัคซีน' || rec.status === 'ปฏิเสธ') {
+                            refusedSet.add(key.replace(/^(ID_|NAME_)/, ''));
+                        }
                     });
                 }
             } catch (tErr) {}
@@ -8101,16 +8151,28 @@ body.vcc-dark table td {
 
             let data = await fetchAllFromTable('data', '*', filterBuilder);
 
+            // ดึงสถานะล่าสุดของเด็กแต่ละคนจาก VCC_tracking (เรียงตามเวลาเก่า->ใหม่ เพื่อให้สถานะล่าสุดทับของเดิม)
             const refusedSet = new Set();
+            const latestTrackingMap = new Map();
             try {
                 const { data: tData } = await supabaseClient
                     .from('VCC_tracking')
-                    .select('ChildId, ChildName, Status')
-                    .eq('Status', 'ปฏิเสธวัคซีน');
+                    .select('ChildId, ChildName, Status, Remarks, Timestamp')
+                    .order('Timestamp', { ascending: true });
                 if (tData) {
                     tData.forEach(t => {
-                        if (t.ChildId) refusedSet.add(String(t.ChildId).trim());
-                        if (t.ChildName) refusedSet.add(String(t.ChildName).trim());
+                        const st = String(t.Status || '').trim();
+                        if (!st || st === '-') return;
+                        const idKey = t.ChildId ? String(t.ChildId).trim() : '';
+                        const nameKey = t.ChildName ? String(t.ChildName).trim() : '';
+                        const rec = { status: st, remarks: String(t.Remarks || '') };
+                        if (idKey && idKey !== '0') latestTrackingMap.set('ID_' + idKey, rec);
+                        if (nameKey && nameKey !== '-') latestTrackingMap.set('NAME_' + nameKey, rec);
+                    });
+                    latestTrackingMap.forEach((rec, key) => {
+                        if (rec.status === 'ปฏิเสธวัคซีน' || rec.status === 'ปฏิเสธ') {
+                            refusedSet.add(key.replace(/^(ID_|NAME_)/, ''));
+                        }
                     });
                 }
             } catch (tErr) {}
@@ -9418,16 +9480,28 @@ body.vcc-dark table td {
             const data = await fetchAllFromTable('data', '*', filterFn);
             const inAreaChildren = (data || []).filter(isInAreaChild);
 
+            // ดึงสถานะล่าสุดของเด็กแต่ละคนจาก VCC_tracking (เรียงตามเวลาเก่า->ใหม่ เพื่อให้สถานะล่าสุดทับของเดิม)
             const refusedSet = new Set();
+            const latestTrackingMap = new Map();
             try {
                 const { data: tData } = await supabaseClient
                     .from('VCC_tracking')
-                    .select('ChildId, ChildName, Status')
-                    .eq('Status', 'ปฏิเสธวัคซีน');
+                    .select('ChildId, ChildName, Status, Remarks, Timestamp')
+                    .order('Timestamp', { ascending: true });
                 if (tData) {
                     tData.forEach(t => {
-                        if (t.ChildId) refusedSet.add(String(t.ChildId).trim());
-                        if (t.ChildName) refusedSet.add(String(t.ChildName).trim());
+                        const st = String(t.Status || '').trim();
+                        if (!st || st === '-') return;
+                        const idKey = t.ChildId ? String(t.ChildId).trim() : '';
+                        const nameKey = t.ChildName ? String(t.ChildName).trim() : '';
+                        const rec = { status: st, remarks: String(t.Remarks || '') };
+                        if (idKey && idKey !== '0') latestTrackingMap.set('ID_' + idKey, rec);
+                        if (nameKey && nameKey !== '-') latestTrackingMap.set('NAME_' + nameKey, rec);
+                    });
+                    latestTrackingMap.forEach((rec, key) => {
+                        if (rec.status === 'ปฏิเสธวัคซีน' || rec.status === 'ปฏิเสธ') {
+                            refusedSet.add(key.replace(/^(ID_|NAME_)/, ''));
+                        }
                     });
                 }
             } catch (tErr) {}
@@ -10438,23 +10512,52 @@ body.vcc-dark table td {
             };
         }
 
-        // Health facility tracking (รองรับ Offline Queue สำหรับการลงพื้นที่)
+        // Health facility tracking (รองรับทั้ง Object payload และ positional args + Offline Queue)
         if (fnName === 'updateChildStatus') {
-            const trackingPayload = args[0] || {};
+            let trackingPayload = {};
+            if (typeof args[0] === 'object' && args[0] !== null) {
+                trackingPayload = args[0];
+            } else {
+                trackingPayload = {
+                    fullname: args[0] || '-',
+                    status: args[1] || '-',
+                    reporter: args[2] || (APP.currentUser ? APP.currentUser.username : 'officer'),
+                    notes: args[3] || '-',
+                    cid: args[4] || ''
+                };
+            }
             if (typeof navigator !== 'undefined' && navigator.onLine === false && typeof queueOfflineTracking === 'function') {
                 queueOfflineTracking(trackingPayload);
                 return { success: true, offlineQueued: true, message: 'บันทึกในคิวออฟไลน์แล้ว (จะซิงค์อัตโนมัติเมื่อออนไลน์)' };
             }
             const childIdVal = Number(String(trackingPayload.cid || trackingPayload.hn || trackingPayload.id || 0).replace(/\D/g, '')) || 0;
+            const childNameVal = String(trackingPayload.fullname || '-').trim();
+            const newStatusVal = String(trackingPayload.status || '-').trim();
             try {
+                // หากเปลี่ยนจาก "ปฏิเสธวัคซีน" เป็นสถานะอื่น ให้ลบประวัติปฏิเสธเดิมออกเพื่อไม่ให้ถูกจัดกลับเข้า refusedSet
+                if (newStatusVal && newStatusVal !== 'ปฏิเสธวัคซีน' && newStatusVal !== 'ปฏิเสธ') {
+                    if (childIdVal > 0) {
+                        await supabaseClient.from('VCC_tracking')
+                            .delete()
+                            .eq('ChildId', childIdVal)
+                            .in('Status', ['ปฏิเสธวัคซีน', 'ปฏิเสธ']);
+                    }
+                    if (childNameVal && childNameVal !== '-') {
+                        await supabaseClient.from('VCC_tracking')
+                            .delete()
+                            .eq('ChildName', childNameVal)
+                            .in('Status', ['ปฏิเสธวัคซีน', 'ปฏิเสธ']);
+                    }
+                }
+
                 const { error } = await supabaseClient.from('VCC_tracking').insert([{
                     ChildId: childIdVal,
-                    ChildName: trackingPayload.fullname || '-',
+                    ChildName: childNameVal,
                     Village: trackingPayload.village || '-',
-                    Status: trackingPayload.status || '-',
+                    Status: newStatusVal,
                     Remarks: trackingPayload.notes || trackingPayload.remarks || '-',
                     VisitDate: new Date().toISOString().slice(0, 10),
-                    Reporter: APP.currentUser ? APP.currentUser.username : 'officer',
+                    Reporter: trackingPayload.reporter || (APP.currentUser ? APP.currentUser.username : 'officer'),
                     Timestamp: new Date().toISOString()
                 }]);
                 if (error) return { success: false, message: error.message };
@@ -24120,8 +24223,18 @@ window.onEditTrackingClick = function(idx) { const r = (APP.rptAllRecords || [])
             const reporter = APP.currentUser.username;
             
             
-            // ส่งข้อมูลไปอัปเดตที่ฝั่ง Backend (code.gs)
-            const res = await callGAS('updateChildStatus', [childName, newStatus, reporter, '', childId]);
+            // ส่งข้อมูลแบบ Object payload พร้อมเครื่องหมาย [ปรับสถานะ] เพื่อให้คงสถานะล่าสุดหลังรีเฟรช
+            const childInfo = (window.CHILD_DETAIL_MAP && childId && window.CHILD_DETAIL_MAP[String(childId).trim()]) || {};
+            const statusPayload = {
+                cid: childInfo.cid || childId || '',
+                hn: childInfo.hn || '',
+                fullname: childName,
+                village: childInfo.village || '-',
+                status: newStatus,
+                reporter: reporter,
+                notes: `[ปรับสถานะ] เปลี่ยนสถานะเป็น "${newStatus}" จากหน้ารายชื่อ`
+            };
+            const res = await callGAS('updateChildStatus', [statusPayload]);
             hideLoading();
             
             if (res.success) {
@@ -29843,6 +29956,7 @@ async function loadDtpReportPage() {
                     <i class="fas fa-syringe" style="color:#dc2626;"></i> จำแนกเด็กขาดวัคซีนคอตีบไอกรนแยกรายเข็ม (คน):
                 </div>
                 <div id="dtpDoseBreakdown" style="display:flex; flex-wrap:wrap; gap:8px;">
+                    <span style="background:#991b1b; color:#ffffff; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; box-shadow:0 1px 2px rgba(153,27,27,0.25);" onclick="quickFilterDtpMissed('ZERO_DOSE')" title="คลิกเพื่อกรองเฉพาะเด็ก Zero Dose (ไม่เคยได้รับวัคซีน DTP เลยสักเข็ม)">Zero Dose (ไม่เคยได้สักเข็ม): <strong id="dtpZeroDoseCount">0</strong></span>
                     <span style="background:#fee2e2; color:#b91c1c; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;" onclick="quickFilterDtpMissed('DTP1')" title="คลิกเพื่อเลือก/ยกเลิกกรอง DTP1">DTP1: <strong id="dtpDose1Count">0</strong></span>
                     <span style="background:#ffedd5; color:#c2410c; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;" onclick="quickFilterDtpMissed('DTP2')" title="คลิกเพื่อเลือก/ยกเลิกกรอง DTP2">DTP2: <strong id="dtpDose2Count">0</strong></span>
                     <span style="background:#fef9c3; color:#a16207; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;" onclick="quickFilterDtpMissed('DTP3')" title="คลิกเพื่อเลือก/ยกเลิกกรอง DTP3">DTP3: <strong id="dtpDose3Count">0</strong></span>
@@ -29890,6 +30004,10 @@ async function loadDtpReportPage() {
                             <span>-- ทุกเข็ม (ไม่จำกัด) --</span>
                         </label>
                         <div style="padding:4px 0;">
+                            <label style="display:flex; align-items:center; gap:8px; padding:6px 14px; margin:0; cursor:pointer; font-size:12.5px; color:#334155; transition:background 0.15s; border-bottom:1px dashed #e2e8f0;" onmouseover="this.style.background='#fef2f2'" onmouseout="this.style.background='transparent'">
+                                <input type="checkbox" class="dtp-missed-chk" value="ZERO_DOSE" onchange="handleDtpMissedItemChange()" style="cursor:pointer; width:15px; height:15px;">
+                                <span><span style="background:#991b1b; color:#ffffff; padding:1px 6px; border-radius:4px; font-weight:700; font-size:11px; margin-right:4px;">Zero Dose</span> ไม่เคยได้สักเข็มเดียว</span>
+                            </label>
                             <label style="display:flex; align-items:center; gap:8px; padding:6px 14px; margin:0; cursor:pointer; font-size:12.5px; color:#334155; transition:background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
                                 <input type="checkbox" class="dtp-missed-chk" value="DTP1" onchange="handleDtpMissedItemChange()" style="cursor:pointer; width:15px; height:15px;">
                                 <span><span style="background:#fee2e2; color:#b91c1c; padding:1px 6px; border-radius:4px; font-weight:700; font-size:11px; margin-right:4px;">DTP1</span> ขาดเข็ม 1 (2 ด.)</span>
@@ -30154,12 +30272,17 @@ function populateDtpVillageDropdown(children) {
     }
 }
 
+function isDtpZeroDose(c) {
+    if (!c || !c.dtp1 || !c.dtp1.isDue) return false;
+    return !c.dtp1.given && !(c.dtp2 && c.dtp2.given) && !(c.dtp3 && c.dtp3.given) && !(c.dtp4 && c.dtp4.given) && !(c.dtp5 && c.dtp5.given);
+}
+
 function updateDtpStats(list) {
     let missedCount = 0;
     let completeCount = 0;
     let refusedCount = 0;
     let notDueCount = 0;
-    let d1Count = 0, d2Count = 0, d3Count = 0, d4Count = 0, d5Count = 0;
+    let d1Count = 0, d2Count = 0, d3Count = 0, d4Count = 0, d5Count = 0, zeroDoseCount = 0;
 
     (list || []).forEach(c => {
         if (c.statusCode === 'missed') {
@@ -30173,6 +30296,7 @@ function updateDtpStats(list) {
         }
 
         // ตรวจสอบรายเข็ม
+        if (isDtpZeroDose(c)) zeroDoseCount++;
         if (c.dtp1 && c.dtp1.isDue && !c.dtp1.given) d1Count++;
         if (c.dtp2 && c.dtp2.isDue && !c.dtp2.given) d2Count++;
         if (c.dtp3 && c.dtp3.isDue && !c.dtp3.given) d3Count++;
@@ -30195,6 +30319,7 @@ function updateDtpStats(list) {
     setHtml('dtpStatNotDue', `${notDueCount} <span style="font-size:12px; font-weight:400; color:#64748b;">คน</span>`);
     setHtml('dtpStatCoverage', `${coverage}%`);
 
+    setHtml('dtpZeroDoseCount', zeroDoseCount);
     setHtml('dtpDose1Count', d1Count);
     setHtml('dtpDose2Count', d2Count);
     setHtml('dtpDose3Count', d3Count);
@@ -30313,9 +30438,10 @@ function filterAndDisplayDtpTable() {
             }
         }
 
-        // กรองตามเข็มที่ขาด (เลือกได้มากกว่า 1 เข็ม)
+        // กรองตามเข็มที่ขาด (เลือกได้มากกว่า 1 เข็ม + รองรับ ZERO_DOSE)
         if (selectedMissedDoses.length > 0) {
-            if (!c.missedDoses || !selectedMissedDoses.some(d => c.missedDoses.includes(d))) return false;
+            const matched = selectedMissedDoses.some(d => d === 'ZERO_DOSE' ? isDtpZeroDose(c) : (c.missedDoses && c.missedDoses.includes(d)));
+            if (!matched) return false;
         } else if (legacyMissedVal && legacyMissedVal !== 'ทั้งหมด') {
             if (!c.missedDoses || !c.missedDoses.includes(legacyMissedVal)) return false;
         }
@@ -31267,6 +31393,7 @@ function printDtpOutreachSheet() {
             { code: 'Rota', name: 'Rota (โรต้าไวรัส)', doses: 1 },
             { code: 'DTP', name: 'DTP (คอตีบ-บาดทะยัก-ไอกรน)', doses: 1 },
             { code: 'dT', name: 'dT (คอตีบ-บาดทะยักผู้ใหญ่)', doses: 10 },
+            { code: 'aP', name: 'aP (ไอกรนชนิดไร้เซลล์)', doses: 1 },
             { code: 'HPV', name: 'HPV (มะเร็งปากมดลูก)', doses: 1 },
             { code: 'Influenza', name: 'Influenza (ไข้หวัดใหญ่)', doses: 1 }
         ];
