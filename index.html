@@ -4949,6 +4949,9 @@ body.vcc-dark table td {
         <!-- Data -->
         <div id="publicData" style="display: none;">
             
+            <!-- 🚨 Top Priority: สรุปแผนเร่งรัดและเฝ้าระวังวัคซีนคอตีบไอกรน (DTP Outbreak Response) -->
+            <div id="publicDtpOverviewTop" style="margin-bottom: 20px;"></div>
+
             <!-- 🚨 Top Priority: สรุปผลการติดตามวัคซีนคอตีบไอกรน แยกสถานพยาบาล -->
             <div class="public-card" id="publicDtpSummaryCard" style="margin-bottom: 24px; border: 1px solid #fecaca; box-shadow: 0 4px 16px rgba(220,38,38,0.08);">
                 <div class="public-card-header" style="background: linear-gradient(90deg, #fef2f2 0%, #fff 100%); border-bottom: 1px solid #fecaca; flex-wrap: wrap; gap: 8px;">
@@ -9198,7 +9201,7 @@ body.vcc-dark table td {
 
             // DTP Outbreak Facility Summary (แยกเข็ม รายสถานพยาบาล)
             const makeDtpFacRow = (code, name) => ({
-                code, name, total: 0, targetEval: 0, complete: 0, zeroDose: 0,
+                code, name, total: 0, targetEval: 0, complete: 0, missed: 0, refused: 0, notDue: 0, zeroDose: 0,
                 doses: { dtp1: { t: 0, a: 0 }, dtp2: { t: 0, a: 0 }, dtp3: { t: 0, a: 0 }, dtp4: { t: 0, a: 0 }, dtp5: { t: 0, a: 0 } }
             });
             const dtpFacilityStats = {};
@@ -9339,9 +9342,13 @@ body.vcc-dark table td {
 
                     [df, dtpGrandTotal].forEach(tgtRow => {
                         tgtRow.total++;
-                        if (d1Due) {
+                        if (!d1Due) {
+                            tgtRow.notDue++;
+                        } else {
                             tgtRow.targetEval++;
-                            if (allDueDone) tgtRow.complete++;
+                            if (st === 'ปฏิเสธวัคซีน') tgtRow.refused++;
+                            else if (allDueDone) tgtRow.complete++;
+                            else tgtRow.missed++;
                             if (isZero) tgtRow.zeroDose++;
                             tgtRow.doses.dtp1.t++; if (g1) tgtRow.doses.dtp1.a++;
                         }
@@ -11711,7 +11718,7 @@ async function loadPublicDashboard(forceRefresh = false) {
     const loadingEl = document.getElementById('publicLoading');
     const dataEl = document.getElementById('publicData');
 
-    const CACHE_KEY = 'vcc_pub_dash_cache_v4';
+    const CACHE_KEY = 'vcc_pub_dash_cache_v5';
     const CACHE_TTL = 5 * 60 * 1000;
     if (!forceRefresh) {
         try {
@@ -11802,6 +11809,110 @@ function renderPublicDtpFacilitySummary(summaryData) {
     if (zeroBadge && grand) {
         zeroBadge.textContent = `Zero Dose รวม: ${Number(grand.zeroDose || 0).toLocaleString()} คน`;
     }
+    const topBox = document.getElementById('publicDtpOverviewTop');
+    if (topBox && grand) {
+        const gd = grand.doses || {};
+        const dMeta = [
+            { k: 'dtp1', no: 'เข็มที่ 1 (DTP1)', name: 'DTP-HB-Hib 1', age: '2 เดือน', accent: '#ef4444', txt: '#dc2626', dash: '#fee2e2' },
+            { k: 'dtp2', no: 'เข็มที่ 2 (DTP2)', name: 'DTP-HB-Hib 2', age: '4 เดือน', accent: '#f97316', txt: '#ea580c', dash: '#ffedd5' },
+            { k: 'dtp3', no: 'เข็มที่ 3 (DTP3)', name: 'DTP-HB-Hib 3', age: '6 เดือน', accent: '#eab308', txt: '#ca8a04', dash: '#fef9c3' },
+            { k: 'dtp4', no: 'เข็มที่ 4 (DTP4 Booster 1)', name: 'DTP 4', age: '1 ปี 6 เดือน', accent: '#8b5cf6', txt: '#7c3aed', dash: '#ede9fe' },
+            { k: 'dtp5', no: 'เข็มที่ 5 (DTP5 Booster 2)', name: 'DTP 5', age: '4 ปี', accent: '#0284c7', txt: '#0284c7', dash: '#e0f2fe' }
+        ];
+        const doseCardsHtml = dMeta.map(m => {
+            const obj = gd[m.k] || { t: 0, a: 0 };
+            const pct = obj.t > 0 ? ((obj.a / obj.t) * 100).toFixed(1) : '0.0';
+            const pNum = Number(pct);
+            const pClr = pNum >= 90 ? '#15803d' : (pNum >= 80 ? '#b45309' : '#b91c1c');
+            const pBg  = pNum >= 90 ? '#dcfce7' : (pNum >= 80 ? '#fef3c7' : '#fee2e2');
+            return `
+                <div style="background:white; border-radius:10px; padding:10px 14px; border:1px solid #fee2e2; border-left:4px solid ${m.accent};">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div style="font-size:11px; font-weight:700; color:${m.txt};">${m.no}</div>
+                        <span style="font-size:11.5px; font-weight:700; padding:1px 7px; border-radius:999px; background:${obj.t>0?pBg:'#f1f5f9'}; color:${obj.t>0?pClr:'#64748b'};">${obj.t>0?pct+'%':'-'}</span>
+                    </div>
+                    <div style="font-size:13px; font-weight:700; color:#1e293b;">${m.name}</div>
+                    <div style="font-size:11.5px; color:#64748b; margin-top:2px;">อายุครบ <strong>${m.age}</strong></div>
+                    <div style="margin-top:6px; padding-top:6px; border-top:1px dashed ${m.dash}; font-size:11.5px; color:#334155;">
+                        ผลงาน/เป้า: <strong style="color:#0f172a;">${Number(obj.a||0).toLocaleString()} / ${Number(obj.t||0).toLocaleString()}</strong> คน
+                        <div style="height:4px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin-top:4px;">
+                            <div style="height:100%; width:${Math.min(100, pNum)}%; background:${pClr}; border-radius:999px;"></div>
+                        </div>
+                    </div>
+                </div>`;
+        }).join('');
+
+        const covAll = grand.targetEval > 0 ? Math.round((grand.complete / grand.targetEval) * 100) : 0;
+        const m1 = Math.max(0, (gd.dtp1?.t || 0) - (gd.dtp1?.a || 0));
+        const m2 = Math.max(0, (gd.dtp2?.t || 0) - (gd.dtp2?.a || 0));
+        const m3 = Math.max(0, (gd.dtp3?.t || 0) - (gd.dtp3?.a || 0));
+        const m4 = Math.max(0, (gd.dtp4?.t || 0) - (gd.dtp4?.a || 0));
+        const m5 = Math.max(0, (gd.dtp5?.t || 0) - (gd.dtp5?.a || 0));
+
+        topBox.innerHTML = `
+            <div style="background:linear-gradient(135deg, #fef2f2 0%, #fff7ed 100%); border:1px solid #fecaca; border-radius:14px; padding:18px 20px; margin-bottom:16px; box-shadow:0 2px 6px rgba(220,38,38,0.06);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <div style="width:42px; height:42px; border-radius:10px; background:#dc2626; color:white; display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 2px 5px rgba(220,38,38,0.3);">
+                            <i class="fas fa-biohazard"></i>
+                        </div>
+                        <div>
+                            <h4 style="margin:0; font-size:16px; font-weight:700; color:#991b1b;">แผนเร่งรัดและเฝ้าระวังวัคซีนคอตีบไอกรนในพื้นที่ระบาด (DTP Outbreak Response 2569)</h4>
+                            <span style="font-size:12.5px; color:#7f1d1d;">เกณฑ์อายุที่ต้องได้รับวัคซีนคอตีบตามตารางสร้างเสริมภูมิคุ้มกันโรค (EPI MOPH 2569)</span>
+                        </div>
+                    </div>
+                    <span style="font-size:12px; background:#fee2e2; color:#b91c1c; padding:4px 12px; border-radius:20px; font-weight:700; border:1px solid #f87171;">
+                        <i class="fas fa-exclamation-triangle"></i> ต้องติดตามฉีดให้ครบทุกราย
+                    </span>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-top:12px;">
+                    ${doseCardsHtml}
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:16px;">
+                <div style="background:white; border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(0,0,0,0.05); display:flex; align-items:center; gap:12px; border-left:4px solid #0284c7;">
+                    <div style="width:40px; height:40px; border-radius:10px; background:#e0f2fe; color:#0284c7; display:flex; align-items:center; justify-content:center; font-size:18px;"><i class="fas fa-users"></i></div>
+                    <div><div style="font-size:11px; color:#64748b; font-weight:600;">เป้าหมายทั้งหมด</div><div style="font-size:22px; font-weight:700; color:#1e293b;">${Number(grand.total||0).toLocaleString()} <span style="font-size:12px; font-weight:400; color:#64748b;">คน</span></div></div>
+                </div>
+                <div style="background:#fff5f5; border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(220,38,38,0.1); display:flex; align-items:center; gap:12px; border:1px solid #fecaca; border-left:4px solid #dc2626;">
+                    <div style="width:40px; height:40px; border-radius:10px; background:#fee2e2; color:#dc2626; display:flex; align-items:center; justify-content:center; font-size:18px;"><i class="fas fa-exclamation-circle"></i></div>
+                    <div><div style="font-size:11px; color:#b91c1c; font-weight:700;">✕ ขาดวัคซีนคอตีบ (เร่งรัด)</div><div style="font-size:22px; font-weight:700; color:#dc2626;">${Number(grand.missed||0).toLocaleString()} <span style="font-size:12px; font-weight:400; color:#991b1b;">คน</span></div></div>
+                </div>
+                <div style="background:white; border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(0,0,0,0.05); display:flex; align-items:center; gap:12px; border-left:4px solid #10b981;">
+                    <div style="width:40px; height:40px; border-radius:10px; background:#dcfce7; color:#10b981; display:flex; align-items:center; justify-content:center; font-size:18px;"><i class="fas fa-check-circle"></i></div>
+                    <div><div style="font-size:11px; color:#64748b; font-weight:600;">✔ ครบตามเกณฑ์อายุ</div><div style="font-size:22px; font-weight:700; color:#047857;">${Number(grand.complete||0).toLocaleString()} <span style="font-size:12px; font-weight:400; color:#64748b;">คน</span></div></div>
+                </div>
+                <div style="background:white; border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(0,0,0,0.05); display:flex; align-items:center; gap:12px; border-left:4px solid #f59e0b;">
+                    <div style="width:40px; height:40px; border-radius:10px; background:#fef3c7; color:#d97706; display:flex; align-items:center; justify-content:center; font-size:18px;"><i class="fas fa-hand-paper"></i></div>
+                    <div><div style="font-size:11px; color:#64748b; font-weight:600;">⚠ ปฏิเสธวัคซีน</div><div style="font-size:22px; font-weight:700; color:#b45309;">${Number(grand.refused||0).toLocaleString()} <span style="font-size:12px; font-weight:400; color:#64748b;">คน</span></div></div>
+                </div>
+                <div style="background:white; border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(0,0,0,0.05); display:flex; align-items:center; gap:12px; border-left:4px solid #94a3b8;">
+                    <div style="width:40px; height:40px; border-radius:10px; background:#f1f5f9; color:#64748b; display:flex; align-items:center; justify-content:center; font-size:18px;"><i class="fas fa-hourglass-half"></i></div>
+                    <div><div style="font-size:11px; color:#64748b; font-weight:600;">ยังไม่ถึงเกณฑ์ (&lt; 2 ด.)</div><div style="font-size:22px; font-weight:700; color:#475569;">${Number(grand.notDue||0).toLocaleString()} <span style="font-size:12px; font-weight:400; color:#64748b;">คน</span></div></div>
+                </div>
+                <div style="background:white; border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(0,0,0,0.05); display:flex; align-items:center; gap:12px; border-left:4px solid #6366f1;">
+                    <div style="width:40px; height:40px; border-radius:10px; background:#e0e7ff; color:#4338ca; display:flex; align-items:center; justify-content:center; font-size:18px;"><i class="fas fa-percent"></i></div>
+                    <div><div style="font-size:11px; color:#64748b; font-weight:600;">ความครอบคลุมคอตีบไอกรน</div><div style="font-size:22px; font-weight:700; color:#4338ca;">${covAll}%</div></div>
+                </div>
+            </div>
+
+            <div style="background:white; border-radius:12px; padding:14px 18px; box-shadow:0 1px 3px rgba(0,0,0,0.05); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                <div style="font-size:13px; font-weight:700; color:#334155; display:flex; align-items:center; gap:6px;">
+                    <i class="fas fa-syringe" style="color:#dc2626;"></i> จำแนกเด็กขาดวัคซีนคอตีบไอกรนแยกรายเข็ม (คน):
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                    <span style="background:#991b1b; color:#ffffff; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:600;">Zero Dose (ไม่เคยได้สักเข็ม): <strong>${Number(grand.zeroDose||0).toLocaleString()}</strong></span>
+                    <span style="background:#fee2e2; color:#b91c1c; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:600;">DTP1: <strong>${m1.toLocaleString()}</strong></span>
+                    <span style="background:#ffedd5; color:#c2410c; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:600;">DTP2: <strong>${m2.toLocaleString()}</strong></span>
+                    <span style="background:#fef9c3; color:#a16207; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:600;">DTP3: <strong>${m3.toLocaleString()}</strong></span>
+                    <span style="background:#ede9fe; color:#6d28d9; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:600;">DTP4: <strong>${m4.toLocaleString()}</strong></span>
+                    <span style="background:#e0f2fe; color:#0369a1; padding:3px 10px; border-radius:8px; font-size:12px; font-weight:600;">DTP5: <strong>${m5.toLocaleString()}</strong></span>
+                </div>
+            </div>
+        `;
+    }
+
     if (!rows.length) {
         wrap.innerHTML = '<div style="padding:24px; text-align:center; color:#64748b;">ไม่พบข้อมูลคอตีบไอกรน</div>';
         return;
