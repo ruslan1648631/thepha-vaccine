@@ -17515,18 +17515,30 @@ function updateBottomNavActive(page) {
                 });
             }
 
-            // สร้าง Lookup Map สำหรับประวัติการรับวัคซีนของเด็ก
+            // สร้าง Lookup Map สำหรับประวัติการรับวัคซีนและ อสม. รับผิดชอบของเด็ก
             const childVaccineMap = new Map();
+            const childAsmMap = new Map();
             if (childrenRes && childrenRes.success && childrenRes.children) {
                 childrenRes.children.forEach(c => {
                     const raw = c.rawRow || c;
                     const cleanCid = String(c.cid || c.id || '').replace(/\D/g, '').trim();
                     const cleanHn = String(c.hn || '').trim();
                     const cleanName = String(c.fullname || '').trim();
+                    const asmVal = String(c.asm || (raw && (raw.VHV || raw.vhv || raw.asm || raw['อสม.'] || raw['อสม'])) || '-').trim();
+                    const validAsm = (asmVal && asmVal !== '-' && asmVal !== '0') ? asmVal : '';
 
-                    if (cleanCid.length >= 5) childVaccineMap.set('CID_' + cleanCid, raw);
-                    if (cleanHn && cleanHn !== '-') childVaccineMap.set('HN_' + cleanHn, raw);
-                    if (cleanName && cleanName !== '-') childVaccineMap.set('NAME_' + cleanName, raw);
+                    if (cleanCid.length >= 5) {
+                        childVaccineMap.set('CID_' + cleanCid, raw);
+                        if (validAsm) childAsmMap.set('CID_' + cleanCid, validAsm);
+                    }
+                    if (cleanHn && cleanHn !== '-') {
+                        childVaccineMap.set('HN_' + cleanHn, raw);
+                        if (validAsm) childAsmMap.set('HN_' + cleanHn, validAsm);
+                    }
+                    if (cleanName && cleanName !== '-') {
+                        childVaccineMap.set('NAME_' + cleanName, raw);
+                        if (validAsm) childAsmMap.set('NAME_' + cleanName, validAsm);
+                    }
                 });
             }
 
@@ -17548,6 +17560,12 @@ function updateBottomNavActive(page) {
                 if (cCid && childVaccineMap.has('CID_' + cCid)) childRow = childVaccineMap.get('CID_' + cCid);
                 else if (cHn && childVaccineMap.has('HN_' + cHn)) childRow = childVaccineMap.get('HN_' + cHn);
                 else if (cName && childVaccineMap.has('NAME_' + cName)) childRow = childVaccineMap.get('NAME_' + cName);
+
+                let vhvVal = '-';
+                if (cCid && childAsmMap.has('CID_' + cCid)) vhvVal = childAsmMap.get('CID_' + cCid);
+                else if (cHn && childAsmMap.has('HN_' + cHn)) vhvVal = childAsmMap.get('HN_' + cHn);
+                else if (cName && childAsmMap.has('NAME_' + cName)) vhvVal = childAsmMap.get('NAME_' + cName);
+                a._vhvName = vhvVal || '-';
 
                 const vacStr = (vacColIdx >= 0 && a[vacColIdx]) ? String(a[vacColIdx]).trim() : '';
                 const vacList = vacStr.split(',').map(s => s.trim()).filter(Boolean);
@@ -17596,6 +17614,7 @@ function updateBottomNavActive(page) {
                 if (displayH === 'รหัสวัคซีน') displayH = 'วัคซีนที่นัด';
                 return '<th style="white-space: nowrap;">' + esc(displayH) + '</th>'; 
             }).join('') + 
+            '<th style="white-space: nowrap;">อสม. รับผิดชอบ</th>' +
             '<th style="white-space: nowrap; text-align:center;">สถานะการมาฉีด</th>' +
             '<th style="white-space: nowrap; text-align:center;">จัดการ / พิมพ์ใบนัด</th></tr>';
 
@@ -17629,6 +17648,12 @@ function updateBottomNavActive(page) {
                         trHtml += '<td>' + esc(cell) + '</td>';
                     }
                 }
+
+                // คอลัมน์ อสม. รับผิดชอบ
+                const vhvCellHtml = (row._vhvName && row._vhvName !== '-')
+                    ? '<span style="color:#0f766e; font-weight:500;"><i class="fas fa-user-nurse" style="font-size:11px; margin-right:4px;"></i>' + esc(row._vhvName) + '</span>'
+                    : '<span style="color:#94a3b8;">-</span>';
+                trHtml += '<td style="white-space:nowrap;">' + vhvCellHtml + '</td>';
 
                 // คอลัมน์สถานะการมาฉีด
                 let statusBadge = '';
@@ -17724,8 +17749,8 @@ function updateBottomNavActive(page) {
         
         // ข้ามการนำ Header ของคอลัมน์ที่ต้องการซ่อน ออกมาแสดงผล
         const exportHeaders = APP.apptHeaders.filter((h, idx) => !isHiddenCol(idx, h));
-        // เพิ่มคอลัมน์สถานะการมาฉีดในหัวตาราง export (ต้องเพิ่มก่อน push หัวตาราง)
-        exportHeaders.push('สถานะการมาฉีด');
+        // เพิ่มคอลัมน์ อสม. รับผิดชอบ และสถานะการมาฉีดในหัวตาราง export
+        exportHeaders.push('อสม. รับผิดชอบ', 'สถานะการมาฉีด');
         rows.push(exportHeaders.map(function(h) { 
             let hName = h ? h.toString().trim() : '';
             if (hName === 'รหัสวัคซีน') hName = 'วัคซีน';
@@ -17739,6 +17764,7 @@ function updateBottomNavActive(page) {
                 if (isHiddenCol(i, APP.apptHeaders[i])) continue; 
                 rowData.push(r[i] !== undefined ? r[i].toString() : '');
             }
+            rowData.push(r._vhvName || '-');
             rowData.push(r._apptStatus || 'รอมารับบริการ');
             rows.push(rowData);
         });
