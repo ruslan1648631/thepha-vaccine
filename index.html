@@ -30044,6 +30044,9 @@ async function loadDtpReportPage() {
                 </div>
             </div>
 
+            <!-- 📊 รายงานสรุปผลการติดตามวัคซีนคอตีบไอกรน แยกสถานพยาบาล (เป้าหมาย/ผลงาน แยกเข็ม) -->
+            <div id="dtpFacilitySummarySection" style="margin-bottom:20px;"></div>
+
             <!-- ตารางข้อมูล -->
             <div style="background:white; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.05); overflow:hidden;">
                 <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -30325,7 +30328,210 @@ function updateDtpStats(list) {
     setHtml('dtpDose3Count', d3Count);
     setHtml('dtpDose4Count', d4Count);
     setHtml('dtpDose5Count', d5Count);
+
+    renderDtpFacilitySummary(list);
 }
+
+function renderDtpFacilitySummary(list) {
+    const container = document.getElementById('dtpFacilitySummarySection');
+    if (!container) return;
+    if (!list || list.length === 0) {
+        container.innerHTML = '';
+        return;
+    }
+
+    const facMap = new Map();
+    const makeRow = (hc, hname) => ({
+        hcode: hc,
+        hname: hname,
+        total: 0,
+        targetEval: 0,
+        complete: 0,
+        missed: 0,
+        refused: 0,
+        zeroDose: 0,
+        doses: {
+            dtp1: { t: 0, a: 0 },
+            dtp2: { t: 0, a: 0 },
+            dtp3: { t: 0, a: 0 },
+            dtp4: { t: 0, a: 0 },
+            dtp5: { t: 0, a: 0 }
+        }
+    });
+
+    const grand = makeRow('TOTAL', 'รวมทั้งหมด');
+
+    (list || []).forEach(c => {
+        const rawHc = String(c.hcode || '-').trim();
+        const padHc = (rawHc && rawHc !== '-') ? rawHc.padStart(5, '0') : '-';
+        const dispName = (typeof getFacilityDisplayName === 'function')
+            ? getFacilityDisplayName(padHc, c.hname || '')
+            : (c.hname || padHc);
+        if (!facMap.has(padHc)) {
+            facMap.set(padHc, makeRow(padHc, dispName));
+        }
+        const f = facMap.get(padHc);
+        const addTo = (row) => {
+            row.total++;
+            if (c.statusCode !== 'not_due') row.targetEval++;
+            if (c.statusCode === 'complete') row.complete++;
+            else if (c.statusCode === 'missed') row.missed++;
+            else if (c.statusCode === 'refused') row.refused++;
+            if (isDtpZeroDose(c)) row.zeroDose++;
+            ['dtp1', 'dtp2', 'dtp3', 'dtp4', 'dtp5'].forEach(k => {
+                if (c[k] && c[k].isDue) {
+                    row.doses[k].t++;
+                    if (c[k].given) row.doses[k].a++;
+                }
+            });
+        };
+        addTo(f);
+        addTo(grand);
+    });
+
+    const facRows = Array.from(facMap.values()).sort((a, b) => String(a.hcode).localeCompare(String(b.hcode)));
+    window.DTP_FACILITY_SUMMARY_ROWS = facRows;
+    window.DTP_FACILITY_SUMMARY_TOTAL = grand;
+
+    const fmtPct = (a, t) => t > 0 ? ((a / t) * 100).toFixed(1) : '0.0';
+    const badgeColor = (pct) => {
+        const p = Number(pct);
+        if (p >= 90) return 'background:#dcfce7; color:#15803d;';
+        if (p >= 80) return 'background:#fef3c7; color:#b45309;';
+        return 'background:#fee2e2; color:#b91c1c;';
+    };
+
+    const doseCols = [
+        { k: 'dtp1', label: 'DTP1 (2ด.)', bg: '#fef2f2', fg: '#b91c1c' },
+        { k: 'dtp2', label: 'DTP2 (4ด.)', bg: '#fff7ed', fg: '#c2410c' },
+        { k: 'dtp3', label: 'DTP3 (6ด.)', bg: '#fefce8', fg: '#a16207' },
+        { k: 'dtp4', label: 'DTP4 (18ด.)', bg: '#faf5ff', fg: '#6d28d9' },
+        { k: 'dtp5', label: 'DTP5 (4ปี)', bg: '#f0f9ff', fg: '#0369a1' }
+    ];
+
+    const renderDataRow = (r, isTotal) => {
+        const covPct = fmtPct(r.complete, r.targetEval);
+        const bg = isTotal ? '#f1f5f9' : '#ffffff';
+        const fw = isTotal ? 'font-weight:700;' : 'font-weight:500;';
+        const stickyBg = isTotal ? '#e2e8f0' : '#ffffff';
+        return `
+            <tr style="background:${bg}; ${fw} border-top:1px solid #e2e8f0; color:#0f172a;">
+                <td style="position:sticky; left:0; z-index:2; background:${stickyBg}; padding:8px 12px; border-right:1px solid #e2e8f0; white-space:nowrap;">
+                    ${isTotal ? 'รวมทั้งหมด' : `${esc(r.hcode)} : ${esc(r.hname)}`}
+                </td>
+                <td style="padding:8px 10px; text-align:right;">${r.total.toLocaleString()}</td>
+                <td style="padding:8px 10px; text-align:right; color:${r.zeroDose > 0 ? '#991b1b' : '#64748b'}; font-weight:700;">${r.zeroDose.toLocaleString()}</td>
+                ${doseCols.map(dc => {
+                    const d = r.doses[dc.k];
+                    const p = fmtPct(d.a, d.t);
+                    return `
+                        <td style="padding:8px 7px; text-align:right; color:#64748b; border-left:1px solid #f1f5f9;">${d.t.toLocaleString()}</td>
+                        <td style="padding:8px 7px; text-align:right; font-weight:600;">${d.a.toLocaleString()}</td>
+                        <td style="padding:8px 7px; text-align:right;">
+                            ${d.t > 0 ? `<span style="padding:2px 6px; border-radius:6px; font-size:11.5px; font-weight:700; ${badgeColor(p)}">${p}%</span>` : '<span style="color:#cbd5e1;">-</span>'}
+                        </td>
+                    `;
+                }).join('')}
+                <td style="padding:8px 10px; text-align:right; border-left:1px solid #e2e8f0;">${r.complete.toLocaleString()}/${r.targetEval.toLocaleString()}</td>
+                <td style="padding:8px 10px; text-align:center;">
+                    <span style="padding:3px 8px; border-radius:8px; font-size:12px; font-weight:700; ${badgeColor(covPct)}">${covPct}%</span>
+                </td>
+            </tr>`;
+    };
+
+    container.innerHTML = `
+        <div style="background:white; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.06); border:1px solid #e2e8f0; overflow:hidden;">
+            <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#f8fafc;">
+                <div style="font-weight:700; color:#0f172a; font-size:14.5px; display:flex; align-items:center; gap:8px;">
+                    <i class="fas fa-hospital-user" style="color:#0F4C81;"></i>
+                    <span>สรุปผลการติดตามวัคซีนคอตีบไอกรน แยกสถานพยาบาล (เป้าหมาย / ผลงาน แยกเข็ม)</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <button type="button" onclick="exportDtpFacilitySummaryExcel()" style="background:#10b981; color:#fff; border:none; padding:6px 14px; border-radius:8px; font-family:'Kanit',sans-serif; font-size:12.5px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                        <i class="fas fa-file-excel"></i> ส่งออก Excel (สรุปรายสถานพยาบาล)
+                    </button>
+                    <button type="button" onclick="const w=document.getElementById('dtpFacSummaryWrap'); if(w){ const h=w.style.display==='none'; w.style.display=h?'block':'none'; this.innerHTML=h?'<i class=\\'fas fa-chevron-up\\'></i> ซ่อน':'<i class=\\'fas fa-chevron-down\\'></i> แสดง'; }" style="background:#fff; color:#475569; border:1px solid #cbd5e1; padding:6px 12px; border-radius:8px; font-family:'Kanit',sans-serif; font-size:12.5px; font-weight:600; cursor:pointer;">
+                        <i class="fas fa-chevron-up"></i> ซ่อน
+                    </button>
+                </div>
+            </div>
+            <div id="dtpFacSummaryWrap" style="overflow-x:auto;">
+                <table style="width:100%; border-collapse:collapse; font-size:12.5px; font-family:'Kanit',sans-serif; white-space:nowrap;">
+                    <thead>
+                        <tr style="background:#0F4C81; color:#fff; text-align:center;">
+                            <th rowspan="2" style="position:sticky; left:0; z-index:3; background:#0F4C81; padding:10px 12px; text-align:left; border-right:1px solid rgba(255,255,255,0.2); min-width:220px;">สถานพยาบาล</th>
+                            <th rowspan="2" style="padding:8px 10px;">เป้าหมาย<br>ทั้งหมด</th>
+                            <th rowspan="2" style="padding:8px 10px; background:#991b1b;">Zero<br>Dose</th>
+                            ${doseCols.map(dc => `<th colspan="3" style="padding:7px 8px; background:${dc.bg}; color:${dc.fg}; border-left:1px solid #cbd5e1;">${dc.label}</th>`).join('')}
+                            <th rowspan="2" style="padding:8px 10px; border-left:1px solid rgba(255,255,255,0.2);">ครบเกณฑ์<br>(ผลงาน/เป้า)</th>
+                            <th rowspan="2" style="padding:8px 10px;">ความครอบคลุม<br>รวม (%)</th>
+                        </tr>
+                        <tr style="background:#1e3a5f; color:#e2e8f0; text-align:center; font-size:11.5px;">
+                            ${doseCols.map(() => `
+                                <th style="padding:5px 7px; border-left:1px solid rgba(255,255,255,0.15);">เป้า</th>
+                                <th style="padding:5px 7px;">ได้</th>
+                                <th style="padding:5px 7px;">%</th>
+                            `).join('')}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${facRows.map(r => renderDataRow(r, false)).join('')}
+                        ${renderDataRow(grand, true)}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
+window.exportDtpFacilitySummaryExcel = function() {
+    const rows = window.DTP_FACILITY_SUMMARY_ROWS || [];
+    const grand = window.DTP_FACILITY_SUMMARY_TOTAL;
+    if (!rows.length || typeof XLSX === 'undefined') {
+        if (typeof showAlert === 'function') showAlert('กรุณาประมวลผลข้อมูลก่อนส่งออก', 'warning');
+        return;
+    }
+    const r1 = ['สถานพยาบาล', 'เป้าหมายทั้งหมด', 'Zero Dose',
+        'DTP1 (2ด.)', '', '', 'DTP2 (4ด.)', '', '', 'DTP3 (6ด.)', '', '', 'DTP4 (18ด.)', '', '', 'DTP5 (4ปี)', '', '',
+        'ครบตามเกณฑ์', 'เป้าหมายประเมิน', 'ความครอบคลุม (%)'];
+    const r2 = ['', '', '',
+        'เป้า', 'ผลงาน', '%', 'เป้า', 'ผลงาน', '%', 'เป้า', 'ผลงาน', '%', 'เป้า', 'ผลงาน', '%', 'เป้า', 'ผลงาน', '%',
+        '', '', ''];
+    const merges = [
+        { s: { r: 0, c: 0 }, e: { r: 1, c: 0 } },
+        { s: { r: 0, c: 1 }, e: { r: 1, c: 1 } },
+        { s: { r: 0, c: 2 }, e: { r: 1, c: 2 } },
+        { s: { r: 0, c: 3 }, e: { r: 0, c: 5 } },
+        { s: { r: 0, c: 6 }, e: { r: 0, c: 8 } },
+        { s: { r: 0, c: 9 }, e: { r: 0, c: 11 } },
+        { s: { r: 0, c: 12 }, e: { r: 0, c: 14 } },
+        { s: { r: 0, c: 15 }, e: { r: 0, c: 17 } },
+        { s: { r: 0, c: 18 }, e: { r: 1, c: 18 } },
+        { s: { r: 0, c: 19 }, e: { r: 1, c: 19 } },
+        { s: { r: 0, c: 20 }, e: { r: 1, c: 20 } }
+    ];
+    const fmt = (a, t) => t > 0 ? parseFloat(((a / t) * 100).toFixed(1)) : 0;
+    const toLine = (r, isTot) => [
+        isTot ? 'รวมทั้งหมด' : `${r.hcode} : ${r.hname}`,
+        r.total,
+        r.zeroDose,
+        r.doses.dtp1.t, r.doses.dtp1.a, fmt(r.doses.dtp1.a, r.doses.dtp1.t),
+        r.doses.dtp2.t, r.doses.dtp2.a, fmt(r.doses.dtp2.a, r.doses.dtp2.t),
+        r.doses.dtp3.t, r.doses.dtp3.a, fmt(r.doses.dtp3.a, r.doses.dtp3.t),
+        r.doses.dtp4.t, r.doses.dtp4.a, fmt(r.doses.dtp4.a, r.doses.dtp4.t),
+        r.doses.dtp5.t, r.doses.dtp5.a, fmt(r.doses.dtp5.a, r.doses.dtp5.t),
+        r.complete,
+        r.targetEval,
+        fmt(r.complete, r.targetEval)
+    ];
+    const aoa = [r1, r2, ...rows.map(r => toLine(r, false))];
+    if (grand) aoa.push(toLine(grand, true));
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!merges'] = merges;
+    XLSX.utils.book_append_sheet(wb, ws, 'สรุปDTPรายสถานพยาบาล');
+    XLSX.writeFile(wb, `สรุปผลการติดตามวัคซีนคอตีบไอกรน_แยกสถานพยาบาล_${new Date().toISOString().slice(0, 10)}.xlsx`);
+};
 
 // ฟังก์ชันควบคุมตัวกรองเข็มที่ขาดแบบหลายเข็ม (Multi-select DTP Missed Doses)
 window.toggleDtpMissedDoseMenu = function(e) {
