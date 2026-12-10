@@ -34129,18 +34129,20 @@ window.exportDtpBySchoolExcel = async function() {
                 }
             }
 
-            // 3. ส่งข้อความรายงานแบบละเอียดและข้อสั่งการ (sendMessage)
-            const textRes = await fetch('https://api.telegram.org/bot' + DTP_TG_BOT_TOKEN + '/sendMessage', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    chat_id: DTP_TG_CHAT_ID,
-                    text: finalData.msg,
-                    parse_mode: 'HTML'
-                })
-            });
-            const textJson = await textRes.json();
-            msgOk = textJson && textJson.ok;
+            // 3. ส่งข้อความสรุปสำรองเฉพาะกรณีที่ส่งรูปตารางไม่สำเร็จ (รวมเป็นรายงานเดียว ผู้บริหารไม่สับสน)
+            if (!photoOk) {
+                const textRes = await fetch('https://api.telegram.org/bot' + DTP_TG_BOT_TOKEN + '/sendMessage', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: DTP_TG_CHAT_ID,
+                        text: finalData.msg,
+                        parse_mode: 'HTML'
+                    })
+                });
+                const textJson = await textRes.json();
+                msgOk = textJson && textJson.ok;
+            }
 
             if (!isAuto) {
                 hideLoading();
@@ -34188,36 +34190,11 @@ window.exportDtpBySchoolExcel = async function() {
     }
     window.sendDtpOutbreakToTelegram = sendDtpOutbreakToTelegram;
 
-    // ระบบตรวจสอบและส่งรายงานอัตโนมัติทุกวันเวลา 09:00 น.
+    // ยกเลิกการส่งอัตโนมัติจากฝั่งเบราว์เซอร์ (ย้ายไปรวมส่งฉบับเดียวแบบตารางผ่าน GitHub Actions ทุกวัน 09:00 น. แล้ว)
     function checkDailyDtpTelegramAlertAuto() {
-        try {
-            const today = new Date();
-            // ตรวจสอบว่าถึงเวลา 09:00 น. หรือยัง (ส่งเฉพาะช่วงเวลา 09:00 - 09:59 น. เท่านั้น)
-            if (today.getHours() !== 9) return;
-
-            const todayYmd = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
-            const lastSent = localStorage.getItem('vcc_last_dtp_tg_sent_date');
-            if (lastSent === todayYmd) return; // วันนี้ส่งไปแล้ว
-
-            if (typeof isAdminAmpurUser === 'function' && isAdminAmpurUser()) {
-                console.log('🔔 ถึงเวลา 09:00 น.: กำลังส่งรายงานติดตามวัคซีนคอตีบอัตโนมัติเข้า Telegram...');
-                sendDtpOutbreakToTelegram(true).then(res => {
-                    if (res && res.success) {
-                        localStorage.setItem('vcc_last_dtp_tg_sent_date', todayYmd);
-                        console.log('✅ ส่งรายงานติดตามวัคซีนคอตีบเข้า Telegram ประจำวันเวลา 09:00 น. สำเร็จ');
-                    }
-                }).catch(e => console.warn('Auto DTP Telegram error:', e));
-            }
-        } catch (e) {
-            console.warn('checkDailyDtpTelegramAlertAuto error:', e);
-        }
+        return;
     }
     window.checkDailyDtpTelegramAlertAuto = checkDailyDtpTelegramAlertAuto;
-
-    // ตรวจสอบทุก 1 นาที สำหรับการส่งอัตโนมัติเวลา 09:00 น.
-    setInterval(checkDailyDtpTelegramAlertAuto, 60000);
-    // ตรวจสอบทันทีเมื่อโหลดระบบ
-    setTimeout(checkDailyDtpTelegramAlertAuto, 4000);
 
     console.log('✅ ระบบติดตามวัคซีนเด็ก 0-5 ปี พร้อมทำงาน');
 
