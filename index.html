@@ -33640,10 +33640,13 @@ window.exportDtpBySchoolExcel = async function() {
         let totalMissed = 0;
         let totalRefused = 0;
         let totalNotDue = 0;
+        let totalZeroDose = 0;
         let totalD1 = 0, totalD2 = 0, totalD3 = 0, totalD4 = 0, totalD5 = 0;
+        let tD1 = 0, aD1 = 0, tD2 = 0, aD2 = 0, tD3 = 0, aD3 = 0, tD4 = 0, aD4 = 0, tD5 = 0, aD5 = 0;
 
         (childrenList || []).forEach(c => {
-            const facKey = c.hcode || 'other';
+            const facKey = String(c.hcode || 'other').trim();
+            if (facKey === '11390' || facKey === '00860') return;
             const facName = c.hname || c.hcode || 'ไม่ระบุสถานพยาบาล';
 
             if (!facMap.has(facKey)) {
@@ -33655,7 +33658,9 @@ window.exportDtpBySchoolExcel = async function() {
                     missed: 0,
                     refused: 0,
                     notDue: 0,
-                    d1: 0, d2: 0, d3: 0, d4: 0, d5: 0
+                    zeroDose: 0,
+                    d1: 0, d2: 0, d3: 0, d4: 0, d5: 0,
+                    t1: 0, a1: 0, t2: 0, a2: 0, t3: 0, a3: 0, t4: 0, a4: 0, t5: 0, a5: 0
                 });
             }
 
@@ -33676,18 +33681,23 @@ window.exportDtpBySchoolExcel = async function() {
                 totalNotDue++;
             }
 
-            if (c.dtp1 && c.dtp1.isDue && !c.dtp1.given) { f.d1++; totalD1++; }
-            if (c.dtp2 && c.dtp2.isDue && !c.dtp2.given) { f.d2++; totalD2++; }
-            if (c.dtp3 && c.dtp3.isDue && !c.dtp3.given) { f.d3++; totalD3++; }
-            if (c.dtp4 && c.dtp4.isDue && !c.dtp4.given) { f.d4++; totalD4++; }
-            if (c.dtp5 && c.dtp5.isDue && !c.dtp5.given) { f.d5++; totalD5++; }
+            if (typeof isDtpZeroDose === 'function' && isDtpZeroDose(c)) {
+                f.zeroDose++;
+                totalZeroDose++;
+            }
+            if (c.dtp1 && c.dtp1.isDue) { f.t1++; tD1++; if (c.dtp1.given) { f.a1++; aD1++; } else { f.d1++; totalD1++; } }
+            if (c.dtp2 && c.dtp2.isDue) { f.t2++; tD2++; if (c.dtp2.given) { f.a2++; aD2++; } else { f.d2++; totalD2++; } }
+            if (c.dtp3 && c.dtp3.isDue) { f.t3++; tD3++; if (c.dtp3.given) { f.a3++; aD3++; } else { f.d3++; totalD3++; } }
+            if (c.dtp4 && c.dtp4.isDue) { f.t4++; tD4++; if (c.dtp4.given) { f.a4++; aD4++; } else { f.d4++; totalD4++; } }
+            if (c.dtp5 && c.dtp5.isDue) { f.t5++; tD5++; if (c.dtp5.given) { f.a5++; aD5++; } else { f.d5++; totalD5++; } }
         });
 
         const evaluatedTarget = totalTarget - totalNotDue;
         const overallCoverage = evaluatedTarget > 0 ? ((totalComplete / evaluatedTarget) * 100).toFixed(1) : '0.0';
+        const pct = (a, t) => t > 0 ? ((a / t) * 100).toFixed(1) : '0.0';
 
-        // จัดเรียงสถานพยาบาลตามจำนวนเด็กขาดวัคซีน (มากไปน้อย) เพื่อให้เห็นจุดที่ต้องเร่งรัดก่อน
-        const facList = Array.from(facMap.values()).sort((a, b) => b.missed - a.missed || b.total - a.total);
+        // จัดเรียงสถานพยาบาลตามรหัสสถานพยาบาล
+        const facList = Array.from(facMap.values()).sort((a, b) => String(a.hcode).localeCompare(String(b.hcode)));
 
         const today = new Date();
         const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -33697,33 +33707,32 @@ window.exportDtpBySchoolExcel = async function() {
             ? customDirectivesArr
             : DEFAULT_DTP_DIRECTIVES;
 
-        // ข้อความสรุปแบบ HTML
-        let msg = '🚨 <b>รายงานติดตามแผนเร่งรัดและเฝ้าระวังวัคซีนคอตีบ (DTP Outbreak Response)</b>\n';
+        // ข้อความสรุปแบบ HTML (เป้าหมาย/ผลงาน แยกเข็ม รายสถานพยาบาล)
+        let msg = '🚨 <b>สรุปผลการติดตามวัคซีนคอตีบไอกรน (DTP Outbreak Response)</b>\n';
         msg += '📍 <b>อำเภอเทพา จังหวัดสงขลา</b>\n';
         msg += '🗓 ข้อมูลประจำวันที่ <b>' + thaiDateStr + '</b> เวลา 09:00 น.\n';
         msg += '─────────────────────────\n';
         msg += '📊 <b>ภาพรวมทั้งอำเภอ:</b>\n';
-        msg += '• เด็กเป้าหมายประเมิน: <b>' + evaluatedTarget.toLocaleString() + '</b> คน\n';
-        msg += '• ได้รับครบถ้วน: <b>' + totalComplete.toLocaleString() + '</b> คน (<b>' + overallCoverage + '%</b>)\n';
-        msg += '• ขาดวัคซีนต้องเร่งรัด: <b>' + totalMissed.toLocaleString() + '</b> คน\n';
-        msg += '• กลุ่มปฏิเสธวัคซีน: <b>' + totalRefused.toLocaleString() + '</b> คน\n';
-        msg += '• ยังไม่ถึงเกณฑ์: <b>' + totalNotDue.toLocaleString() + '</b> คน\n\n';
+        msg += '• เป้าหมายประเมิน: <b>' + evaluatedTarget.toLocaleString() + '</b> คน (ทั้งหมด ' + totalTarget.toLocaleString() + ' คน)\n';
+        msg += '• ครบเกณฑ์อายุ: <b>' + totalComplete.toLocaleString() + '</b> คน (<b>' + overallCoverage + '%</b>)\n';
+        msg += '• ขาดวัคซีนเร่งรัด: <b>' + totalMissed.toLocaleString() + '</b> คน | ปฏิเสธ: <b>' + totalRefused.toLocaleString() + '</b> คน\n';
+        msg += '• 🅾️ <b>Zero Dose (ไม่เคยได้สักเข็ม): ' + totalZeroDose.toLocaleString() + ' คน</b>\n\n';
 
-        msg += '💉 <b>เด็กขาดวัคซีนแยกตามรายเข็ม:</b>\n';
-        msg += '• DTP1 (2 ด.): <b>' + totalD1 + '</b> คน\n';
-        msg += '• DTP2 (4 ด.): <b>' + totalD2 + '</b> คน\n';
-        msg += '• DTP3 (6 ด.): <b>' + totalD3 + '</b> คน\n';
-        msg += '• DTP4 (18 ด.): <b>' + totalD4 + '</b> คน\n';
-        msg += '• DTP5 (4 ปี): <b>' + totalD5 + '</b> คน\n';
+        msg += '💉 <b>ผลงาน / เป้าหมาย แยกรายเข็ม:</b>\n';
+        msg += '• DTP1 (2 ด.): <b>' + aD1.toLocaleString() + '/' + tD1.toLocaleString() + '</b> (' + pct(aD1, tD1) + '%) | ขาด ' + totalD1 + '\n';
+        msg += '• DTP2 (4 ด.): <b>' + aD2.toLocaleString() + '/' + tD2.toLocaleString() + '</b> (' + pct(aD2, tD2) + '%) | ขาด ' + totalD2 + '\n';
+        msg += '• DTP3 (6 ด.): <b>' + aD3.toLocaleString() + '/' + tD3.toLocaleString() + '</b> (' + pct(aD3, tD3) + '%) | ขาด ' + totalD3 + '\n';
+        msg += '• DTP4 (18 ด.): <b>' + aD4.toLocaleString() + '/' + tD4.toLocaleString() + '</b> (' + pct(aD4, tD4) + '%) | ขาด ' + totalD4 + '\n';
+        msg += '• DTP5 (4 ปี): <b>' + aD5.toLocaleString() + '/' + tD5.toLocaleString() + '</b> (' + pct(aD5, tD5) + '%) | ขาด ' + totalD5 + '\n';
         msg += '─────────────────────────\n';
-        msg += '🏥 <b>สรุปผลรายสถานพยาบาล (เรียงตามจำนวนเด็กขาดวัคซีน):</b>\n';
+        msg += '🏥 <b>แยกสถานพยาบาล (ผลงาน/เป้า รายเข็ม):</b>\n';
 
-        facList.forEach((f, idx) => {
+        facList.forEach((f) => {
             const fEval = f.total - f.notDue;
-            const fCov = fEval > 0 ? ((f.complete / fEval) * 100).toFixed(0) : '0';
-            const badge = f.missed === 0 ? '🟢' : (f.missed <= 5 ? '🟡' : '🔴');
-            msg += badge + ' <b>' + (idx + 1) + '. ' + f.name + '</b>\n';
-            msg += '   ขาด: <b>' + f.missed + '</b> คน | ครบ: ' + f.complete + ' (' + fCov + '%) | ขาดรายเข็ม: [D1:' + f.d1 + ', D2:' + f.d2 + ', D3:' + f.d3 + ', D4:' + f.d4 + ', D5:' + f.d5 + ']\n';
+            const fCov = fEval > 0 ? ((f.complete / fEval) * 100).toFixed(1) : '0.0';
+            const badge = Number(fCov) >= 90 ? '🟢' : (Number(fCov) >= 80 ? '🟡' : '🔴');
+            msg += badge + ' <b>' + f.hcode + ' ' + f.name + '</b> — รวม <b>' + fCov + '%</b> (Zero: <b>' + f.zeroDose + '</b>)\n';
+            msg += '   D1:' + f.a1 + '/' + f.t1 + '(' + pct(f.a1, f.t1) + '%) D2:' + f.a2 + '/' + f.t2 + '(' + pct(f.a2, f.t2) + '%) D3:' + f.a3 + '/' + f.t3 + '(' + pct(f.a3, f.t3) + '%) D4:' + f.a4 + '/' + f.t4 + '(' + pct(f.a4, f.t4) + '%) D5:' + f.a5 + '/' + f.t5 + '(' + pct(f.a5, f.t5) + '%)\n';
         });
 
         msg += '─────────────────────────\n';
@@ -33736,7 +33745,7 @@ window.exportDtpBySchoolExcel = async function() {
 
         const caption = '🚨 <b>สรุปแผนเร่งรัดและเฝ้าระวังวัคซีนคอตีบ (DTP Outbreak Response) อ.เทพา</b>\n' +
             '🗓 ประจำวันที่ ' + thaiDateStr + ' เวลา 09:00 น.\n' +
-            '📊 เป้าหมาย: <b>' + evaluatedTarget.toLocaleString() + '</b> คน | ครบ: <b>' + totalComplete.toLocaleString() + '</b> (' + overallCoverage + '%) | ขาดเร่งรัด: <b>' + totalMissed.toLocaleString() + '</b> คน | ปฏิเสธ: <b>' + totalRefused.toLocaleString() + '</b> คน';
+            '📊 เป้าหมาย: <b>' + evaluatedTarget.toLocaleString() + '</b> คน | ครบ: <b>' + totalComplete.toLocaleString() + '</b> (' + overallCoverage + '%) | ขาดเร่งรัด: <b>' + totalMissed.toLocaleString() + '</b> คน | Zero Dose: <b>' + totalZeroDose.toLocaleString() + '</b> คน';
 
         return {
             msg: msg,
