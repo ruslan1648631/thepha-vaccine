@@ -18,10 +18,15 @@ jobs:
         with:
           node-version: 22
 
-      - name: Run Daily DTP Telegram Summary
+      - name: Install Thai Fonts for Table Image Rendering
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-thai-tlwg fonts-noto-color-emoji
+
+      - name: Run Daily DTP Telegram Table Report
         env:
           SUPABASE_URL: "https://ioaclozxoinkbrnbtley.supabase.co"
           SUPABASE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlvYWNsb3p4b2lua2JybmJ0bGV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDk4NTUsImV4cCI6MjEwODEyNTg1NX0.xY3PVsmdqX2H3M2wvVsbAYgEoHVwuhFwy3Vagx76naM"
-          TG_BOT_TOKEN: ${{ secrets.DTP_TG_BOT_TOKEN || '8758808567:AAFoP_pRaWcZkWILgPTlHFYXwpwZP2OW1B4' }}
-          TG_CHAT_ID: ${{ secrets.DTP_TG_CHAT_ID || '-5333140982' }}
+          TG_BOT_TOKEN: ${{ secrets.DTP_TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.DTP_TG_CHAT_ID }}
         run: node scripts/daily_dtp_telegram_alert.js
