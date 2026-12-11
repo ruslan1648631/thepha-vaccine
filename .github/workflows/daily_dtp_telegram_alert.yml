@@ -2,8 +2,8 @@ name: Daily DTP Outbreak Telegram Alert (09:00 AM)
 
 on:
   schedule:
-    # 02:00 UTC ทุกวัน = 09:00 น. เวลาประเทศไทย (UTC+7)
-    - cron: '0 2 * * *'
+    # 01:55 UTC ทุกวัน = 08:55 น. เวลาประเทศไทย (UTC+7) — เลี่ยงช่วงนาที :00 ที่คิว GitHub Actions หนาแน่นเพื่อให้ส่งตรงเวลา ~09:00 น.
+    - cron: '55 1 * * *'
   workflow_dispatch:
 
 jobs:
