@@ -30126,8 +30126,8 @@ async function loadDtpReportPage() {
                         <i class="fas fa-school"></i> ส่งออกแยกรายโรงเรียน
                     </button>
                     ${(isAdminAmpurUser() || isSpecialOfficerUser()) ? `
-                    <button id="dtpTelegramBtn" class="btn" style="background:linear-gradient(135deg, #0F4C81, #0D9488); color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 2px 6px rgba(13,148,136,0.3); transition:all 0.2s;" title="ส่งภาพตารางสรุปผลการติดตามวัคซีนคอตีบไอกรน (DTP1-DTP5 + Zero Dose) เข้า Telegram">
-                        <i class="fab fa-telegram-plane"></i> ส่งตารางสรุปเข้า Telegram
+                    <button id="dtpTelegramBtn" class="btn" style="background:linear-gradient(135deg, #0F4C81, #0D9488); color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 2px 6px rgba(13,148,136,0.3); transition:all 0.2s;" title="ส่งสรุปผลการติดตามวัคซีนคอตีบไอกรน (DTP1–DTP5 + Zero Dose แยกสถานพยาบาล) เข้า Telegram">
+                        <i class="fab fa-telegram-plane"></i> ส่งสรุป DTP1–DTP5 + Zero Dose เข้า Telegram
                     </button>
                     ` : ''}
                 </div>
@@ -34016,32 +34016,61 @@ window.exportDtpBySchoolExcel = async function() {
 
             const summaryData = buildDtpTelegramTableData(children);
             const g = summaryData.grand;
+
+            // รอฟอนต์พร้อมและสร้างภาพตารางตัวอย่างให้ตรวจสอบก่อนกดส่งจริง
+            try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (fe) {}
+            let photoBlob = null;
+            let previewUrl = '';
+            try {
+                photoBlob = await createDtpTableCanvasBlob(summaryData);
+                if (photoBlob) previewUrl = URL.createObjectURL(photoBlob);
+            } catch (blobErr) {
+                console.warn('DTP table canvas error:', blobErr);
+            }
             hideLoading();
 
             const confirmRes = await Swal.fire({
-                title: '<div style="display:flex; align-items:center; justify-content:center; gap:8px; font-size:18px; color:#0F4C81; font-weight:700;"><i class="fab fa-telegram-plane"></i> ส่งภาพตารางสรุปวัคซีนคอตีบไอกรนเข้า Telegram</div>',
+                title: '<div style="display:flex; align-items:center; justify-content:center; gap:8px; font-size:17px; color:#0F4C81; font-weight:700;"><i class="fab fa-telegram-plane"></i> สรุปผลการติดตามวัคซีนคอตีบไอกรน (DTP1–DTP5 + Zero Dose แยกสถานพยาบาล)</div>',
                 html: `
-                    <div style="text-align:left; font-family:'Kanit',sans-serif; font-size:13.5px; line-height:1.6; color:#334155;">
-                        <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:12px; margin-bottom:12px;">
-                            <div style="font-weight:700; color:#0F4C81; margin-bottom:8px;">
-                                📊 ข้อมูลภาพรวม อ.เทพา ประจำวันที่ ${summaryData.thaiDateStr} เวลา ${summaryData.timeStr} น.
+                    <div style="text-align:left; font-family:'Kanit',sans-serif; font-size:13px; line-height:1.55; color:#334155;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:8px; margin-bottom:10px;">
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid #0284c7; border-radius:8px; padding:8px 10px;">
+                                <div style="font-size:11px; color:#64748b;">เป้าหมายทั้งหมด</div>
+                                <div style="font-size:16px; font-weight:700; color:#0f172a;">${g.total.toLocaleString()} คน</div>
                             </div>
-                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:13px;">
-                                <div>• เป้าหมายทั้งหมด: <b>${g.total.toLocaleString()}</b> คน</div>
-                                <div>• ครบตามเกณฑ์: <b style="color:#047857;">${g.complete.toLocaleString()}/${g.targetEval.toLocaleString()} (${summaryData.overallCoverage}%)</b></div>
-                                <div>• ขาดวัคซีนเร่งรัด: <b style="color:#dc2626;">${g.missed.toLocaleString()}</b> คน</div>
-                                <div>• Zero Dose (0 เข็ม): <b style="color:#991b1b;">${g.zeroDose.toLocaleString()}</b> คน</div>
-                                <div>• ปฏิเสธวัคซีน: <b style="color:#b45309;">${g.refused.toLocaleString()}</b> คน</div>
-                                <div>• หน่วยบริการ: <b>${summaryData.facList.length}</b> แห่ง</div>
+                            <div style="background:#fef2f2; border:1px solid #fecaca; border-left:4px solid #dc2626; border-radius:8px; padding:8px 10px;">
+                                <div style="font-size:11px; color:#991b1b;">Zero Dose (0 เข็ม)</div>
+                                <div style="font-size:16px; font-weight:700; color:#991b1b;">${g.zeroDose.toLocaleString()} คน</div>
+                            </div>
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid #ef4444; border-radius:8px; padding:8px 10px;">
+                                <div style="font-size:11px; color:#64748b;">ขาดวัคซีน (เร่งรัด)</div>
+                                <div style="font-size:16px; font-weight:700; color:#dc2626;">${g.missed.toLocaleString()} คน</div>
+                            </div>
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid #10b981; border-radius:8px; padding:8px 10px;">
+                                <div style="font-size:11px; color:#64748b;">ครบตามเกณฑ์อายุ</div>
+                                <div style="font-size:16px; font-weight:700; color:#047857;">${g.complete.toLocaleString()}/${g.targetEval.toLocaleString()}</div>
+                            </div>
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid #f59e0b; border-radius:8px; padding:8px 10px;">
+                                <div style="font-size:11px; color:#64748b;">ปฏิเสธวัคซีน</div>
+                                <div style="font-size:16px; font-weight:700; color:#b45309;">${g.refused.toLocaleString()} คน</div>
+                            </div>
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid #6366f1; border-radius:8px; padding:8px 10px;">
+                                <div style="font-size:11px; color:#64748b;">ความครอบคลุมรวม</div>
+                                <div style="font-size:16px; font-weight:700; color:#4338ca;">${summaryData.overallCoverage}%</div>
                             </div>
                         </div>
-                        <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; padding:10px 12px; font-size:12.5px; color:#065f46; display:flex; align-items:center; gap:8px;">
-                            <i class="fas fa-table" style="font-size:16px; color:#0D9488;"></i>
-                            <span>ระบบจะส่ง <b>ภาพตารางสรุปเป้าหมาย/ผลงาน แยกรายเข็ม (DTP1–DTP5) และ Zero Dose แยกสถานพยาบาล</b> เข้ากลุ่ม Telegram</span>
+                        ${previewUrl ? `
+                        <div style="border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; background:#f8fafc; max-height:430px; overflow-y:auto; margin-bottom:8px;">
+                            <img src="${previewUrl}" alt="สรุปผลการติดตามวัคซีนคอตีบไอกรน (DTP1–DTP5 + Zero Dose แยกสถานพยาบาล)" style="width:100%; height:auto; display:block;">
+                        </div>
+                        ` : ''}
+                        <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; padding:8px 12px; font-size:12px; color:#065f46; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                            <span><i class="fas fa-table" style="color:#0D9488;"></i> ตัวอย่างภาพที่จะส่งเข้ากลุ่ม Telegram ประจำวันที่ <b>${summaryData.thaiDateStr}</b> เวลา <b>${summaryData.timeStr} น.</b></span>
+                            <span>หน่วยบริการ: <b>${summaryData.facList.length} แห่ง</b></span>
                         </div>
                     </div>
                 `,
-                width: 580,
+                width: 'min(960px, 95vw)',
                 showCancelButton: true,
                 confirmButtonText: '<i class="fab fa-telegram-plane"></i> ยืนยันส่ง Telegram ทันที',
                 cancelButtonText: 'ยกเลิก',
@@ -34049,15 +34078,13 @@ window.exportDtpBySchoolExcel = async function() {
                 cancelButtonColor: '#94a3b8'
             });
 
+            if (previewUrl) {
+                try { URL.revokeObjectURL(previewUrl); } catch (re) {}
+            }
+
             if (!confirmRes.isConfirmed) return { cancelled: true };
 
-            showLoading('กำลังสร้างภาพตารางและส่งเข้า Telegram...');
-            let photoBlob = null;
-            try {
-                photoBlob = await createDtpTableCanvasBlob(summaryData);
-            } catch (blobErr) {
-                console.warn('DTP table canvas error:', blobErr);
-            }
+            showLoading('กำลังส่งภาพตารางสรุปเข้า Telegram...');
 
             let photoOk = false;
             let msgOk = false;
