@@ -1,10 +1,10 @@
 /**
  * VCC — Progressive Web App Service Worker
  * ระบบติดตามและเฝ้าระวังวัคซีน อำเภอเทพา
- * Cache Version: vcc-pwa-v1.1 (รองรับ Web Push Notification)
+ * Cache Version: vcc-pwa-v1.2 (รองรับ Web Push Notification + ล้างแคชระบบแจ้งเตือนเก่า)
  */
 
-const CACHE_NAME = 'vcc-cache-v1.1';
+const CACHE_NAME = 'vcc-cache-v1.2';
 const STATIC_ASSETS = [
     './',
     './index.html',
@@ -28,7 +28,7 @@ const STATIC_ASSETS = [
 
 // 1. Install Event: Cache Core Assets
 self.addEventListener('install', event => {
-    console.log('[SW] Installing VCC Service Worker v1.1...');
+    console.log('[SW] Installing VCC Service Worker v1.2...');
     event.waitUntil(
         caches.open(CACHE_NAME).then(cache => {
             return Promise.allSettled(
@@ -46,7 +46,7 @@ self.addEventListener('install', event => {
 
 // 2. Activate Event: Clean Old Caches
 self.addEventListener('activate', event => {
-    console.log('[SW] Activating VCC Service Worker v1.1...');
+    console.log('[SW] Activating VCC Service Worker v1.2...');
     event.waitUntil(
         caches.keys().then(keys => {
             return Promise.all(
