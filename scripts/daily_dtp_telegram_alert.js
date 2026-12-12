@@ -284,7 +284,7 @@ function renderTablePngWithChrome(htmlContent) {
         '--disable-dev-shm-usage',
         '--hide-scrollbars',
         `--screenshot=${pngPath}`,
-        '--window-size=1480,960',
+        '--window-size=1480,1150',
         `file://${htmlPath}`
       ], { stdio: 'pipe', timeout: 25000 });
       if (fs.existsSync(pngPath)) return pngPath;
@@ -437,13 +437,17 @@ async function main() {
   const html = buildTableHtml(grand, facList, thaiDate, pct);
   const pngPath = renderTablePngWithChrome(html);
   if (pngPath) {
-    await sendTelegramPhoto(pngPath, caption);
-    console.log('✅ Sent daily DTP Telegram TABLE IMAGE successfully!');
-    return;
+    try {
+      await sendTelegramPhoto(pngPath, caption);
+      console.log('✅ Sent daily DTP Telegram TABLE IMAGE successfully!');
+      return;
+    } catch (photoErr) {
+      console.warn('sendTelegramPhoto failed, falling back to text summary:', photoErr.message);
+    }
   }
 
-  // Fallback หากไม่พบ Chrome/Chromium ให้ส่งข้อความสรุปแทน
-  console.warn('Chrome headless not available, falling back to text summary.');
+  // Fallback หากไม่พบ Chrome/Chromium หรือส่งภาพไม่สำเร็จ ให้ส่งข้อความสรุปแทน
+  console.warn('Falling back to text summary.');
   await sendTelegramMessage(caption);
   console.log('✅ Sent daily DTP Telegram fallback summary!');
 }
