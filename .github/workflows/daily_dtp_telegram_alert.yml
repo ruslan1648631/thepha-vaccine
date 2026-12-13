@@ -1,9 +1,8 @@
 name: Daily DTP Outbreak Telegram Alert (09:00 AM)
 
 on:
-  schedule:
-    # 01:55 UTC ทุกวัน = 08:55 น. เวลาประเทศไทย (UTC+7) — เลี่ยงช่วงนาที :00 ที่คิว GitHub Actions หนาแน่นเพื่อให้ส่งตรงเวลา ~09:00 น.
-    - cron: '55 1 * * *'
+  # ตั้งเวลาทำงานผ่าน Supabase pg_cron (09:00 น. ทุกวัน) เพื่อความตรงเวลาสูงสุด
+  # (ปิด schedule บน GitHub เพื่อป้องกันการส่งซ้ำรอบดึก)
   workflow_dispatch:
 
 jobs:
@@ -22,7 +21,7 @@ jobs:
         continue-on-error: true
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-tlwg fonts-thai-tlwg fonts-noto-color-emoji
+          sudo apt-get install -y -qq fonts-tlwg fonts-noto-color-emoji
 
       - name: Run Daily DTP Telegram Table Report
         env:
