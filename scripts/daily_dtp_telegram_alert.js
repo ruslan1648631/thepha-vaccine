@@ -157,13 +157,16 @@ function buildTableHtml(grand, facList, thaiDate, pct) {
 <html lang="th">
 <head>
 <meta charset="UTF-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
   body {
     margin: 0;
     padding: 20px;
     background: #f8fafc;
-    font-family: 'Loma', 'Garuda', 'Norasi', 'Tlwg Typo', 'Noto Sans Thai', sans-serif;
+    font-family: 'Kanit', 'Noto Sans Thai', 'Loma', 'Garuda', 'Tlwg Typo', sans-serif;
     color: #0f172a;
     width: 1440px;
   }
@@ -283,6 +286,7 @@ function renderTablePngWithChrome(htmlContent) {
         '--disable-gpu',
         '--disable-dev-shm-usage',
         '--hide-scrollbars',
+        '--virtual-time-budget=3000',
         `--screenshot=${pngPath}`,
         '--window-size=1480,1150',
         `file://${htmlPath}`
