@@ -11047,6 +11047,22 @@ body.vcc-dark table td {
             return { success: true, message: 'ล้างข้อมูลเด็กสำเร็จ' };
         }
 
+        if (fnName === 'clearStudentData') {
+            const role = args[0] || (APP.currentUser ? APP.currentUser.role : '');
+            const hcode = args[1] || (APP.currentUser ? APP.currentUser.hcode : '');
+            let q = supabaseClient.from('data_student').delete();
+            if (role === 'Admin_HOS' && hcode) {
+                const unp = String(hcode).replace(/^0+/, '');
+                const pad = String(hcode).padStart(5, '0');
+                q = q.or(`hcode.eq.${hcode},hcode.eq.${unp},hcode.eq.${pad}`);
+            } else {
+                q = q.gte('id', 0);
+            }
+            const { error } = await q;
+            if (error) return { success: false, message: error.message };
+            return { success: true, message: 'ล้างข้อมูลนักเรียนทั้งหมดสำเร็จ' };
+        }
+
     // Health facility tracking
         if (fnName === 'clearOldAppointments' || fnName === 'clearAppointments') {
             const role = args[0] || (APP.currentUser ? APP.currentUser.role : '');
@@ -22260,12 +22276,13 @@ function updateBottomNavActive(page) {
             '<i class="fas fa-desktop"></i> โปรแกรมส่งข้อมูล VCC Client Sync' +
             '</h5>' +
             '<p style="font-size: 12.5px; color: #1E293B; margin: 0; line-height: 1.55;">' +
-            'โปรแกรมนี้ช่วยให้เจ้าหน้าที่ รพ.สต. / PCU สามารถ <strong>"กดส่งข้อมูล"</strong> เด็ก 0-5 ปี + ประวัติวัคซีน เข้าสู่ระบบ VCC Thepha ได้ทันที โดยไม่ต้อง Export Excel และนำเข้าด้วยตนเอง' +
+            'โปรแกรมนี้ช่วยให้เจ้าหน้าที่ รพ.สต. / PCU สามารถ <strong>"กดส่งข้อมูล"</strong> เด็ก 0-5 ปี + ประวัติวัคซีน เข้าสู่ระบบ VCC Thepha ได้ทันที โดยไม่ต้อง Export Excel และนำเข้าด้วยตนเอง ' +
+            '<span style="display:inline-block; margin-top:4px; color:#0F4C81; font-weight:600;">✨ เวอร์ชันใหม่: เพิ่มดึงรายชื่อนักเรียนหญิง ป.5 และนักเรียน ป.6</span>' +
             '</p>' +
             '</div>' +
             '<div style="display:flex; flex-direction:column; gap:8px; align-items:stretch;">' +
-            '<a href="https://drive.google.com/file/d/1tga4l15ZuNfubCHubJz5InMSx7m_KFBy/view?usp=sharing" target="_blank" rel="noopener noreferrer" class="btn-add" style="border: none; padding: 10px 18px; font-size: 13.5px; font-weight: 600; background: linear-gradient(135deg, #0F4C81, #0D9488); color: #fff; text-decoration: none; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; box-shadow: 0 3px 10px rgba(15,76,129,0.25);">' +
-            '<i class="fas fa-download"></i> ดาวน์โหลดโปรแกรม' +
+            '<a href="https://drive.google.com/file/d/1UMxT4whEzOQ-XZ6LwRrHl0NL6-LMy7C-/view?usp=sharing" target="_blank" rel="noopener noreferrer" class="btn-add" style="border: none; padding: 10px 18px; font-size: 13.5px; font-weight: 600; background: linear-gradient(135deg, #0F4C81, #0D9488); color: #fff; text-decoration: none; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; box-shadow: 0 3px 10px rgba(15,76,129,0.25);">' +
+            '<i class="fas fa-download"></i> ดาวน์โหลดโปรแกรม (ใหม่)' +
             '</a>' +
             '<a href="https://drive.google.com/file/d/15CQeuawxspLvg2mLNdI5q9piVtUJ_eHH/view?usp=sharing" target="_blank" rel="noopener noreferrer" style="border: 1.5px solid #0F4C81; padding: 8px 16px; font-size: 13px; font-weight: 600; background: #FFFFFF; color: #0F4C81; text-decoration: none; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap;">' +
             '<i class="fas fa-book-open"></i> ขั้นตอนการติดตั้งโปรแกรม' +
@@ -22304,6 +22321,17 @@ function updateBottomNavActive(page) {
             '</div>' +
             '<button class="btn-cancel" style="background: #dc3545; color: white; border: none; padding: 8px 12px; font-size: 12.5px; white-space: nowrap;" onclick="confirmClearDataSheet()">' +
             '<i class="fas fa-trash-alt"></i> ลบ Data' +
+            '</button>' +
+            '</div>' +
+
+            // ลบข้อมูลนักเรียนทั้งหมด (data_student)
+            '<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: #fff8f8; border: 1px solid #ffcdd2; border-radius: 10px; margin-bottom: 10px;">' +
+            '<div>' +
+            '<h5 style="margin-bottom: 2px; color: #333; font-size: 13.5px; font-weight: 600;">ลบข้อมูลนักเรียนทั้งหมด (data_student)</h5>' +
+            '<p style="font-size: 11.5px; color: #888; margin: 0;">ลบรายชื่อนักเรียน ศพด./อนุบาล/ป.1/ป.5/ป.6 ทั้งหมด</p>' +
+            '</div>' +
+            '<button class="btn-cancel" style="background: #b91c1c; color: white; border: none; padding: 8px 12px; font-size: 12.5px; white-space: nowrap;" onclick="confirmClearStudentData()">' +
+            '<i class="fas fa-user-graduate"></i> ลบนักเรียน' +
             '</button>' +
             '</div>' +
 
@@ -23495,6 +23523,41 @@ function updateBottomNavActive(page) {
                 hideLoading();
                 if (res.success) Swal.fire('สำเร็จ', res.message, 'success');
                 else Swal.fire('ผิดพลาด', res.message, 'error');
+            } catch (e) {
+                hideLoading();
+                Swal.fire('ผิดพลาด', e.message, 'error');
+            }
+        }
+    };
+
+    window.confirmClearStudentData = async function() {
+        const warningText = APP.currentUser.role === 'Admin_Ampur'
+            ? "คุณแน่ใจหรือไม่ที่จะลบข้อมูลนักเรียนทั้งหมดทุกสถานพยาบาลในตาราง data_student (ลบแล้วกู้คืนไม่ได้!)"
+            : "คุณแน่ใจหรือไม่ที่จะลบข้อมูลนักเรียนทั้งหมดของสถานพยาบาลคุณในตาราง data_student (ลบแล้วกู้คืนไม่ได้!)";
+
+        const r = await Swal.fire({
+            title: 'ยืนยันการลบข้อมูลนักเรียนทั้งหมด?',
+            text: warningText,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#b91c1c',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'ใช่, ลบข้อมูลนักเรียนเลย',
+            cancelButtonText: 'ยกเลิก'
+        });
+
+        if (r.isConfirmed) {
+            showLoading('กำลังลบข้อมูลนักเรียน...');
+            try {
+                const res = await callGAS('clearStudentData', [APP.currentUser.role, APP.currentUser.hcode]);
+                hideLoading();
+                if (res.success) {
+                    window.STUDENT_RAW_DATA = [];
+                    window.STUDENT_SURVEY_GROUPS = null;
+                    Swal.fire('สำเร็จ', res.message, 'success');
+                } else {
+                    Swal.fire('ผิดพลาด', res.message, 'error');
+                }
             } catch (e) {
                 hideLoading();
                 Swal.fire('ผิดพลาด', e.message, 'error');
