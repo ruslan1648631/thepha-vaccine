@@ -6886,7 +6886,8 @@ body.vcc-dark table td {
                 'BCG', 'HBV1', 'DTP+HB+Hib1', 'Rota1', 'IPV1',
                 'DTP+HB+Hib2', 'Rota2', 'IPV2', 'DTP+HB+Hib3', 'OPV3', 'Rota3',
                 'MMR1', 'LJE1', 'DTP4', 'OPV4', 'MMR2', 'LJE2',
-                'DTP5', 'OPV5', 'PCV1', 'PCV2', 'PCV3'
+                'DTP5', 'OPV5', 'PCV1', 'PCV2', 'PCV3',
+                'HPV1', 'HPV2', 'dT'
             ];
 
             let studentsFromDb = [];
@@ -7006,29 +7007,70 @@ body.vcc-dark table td {
                 }
             } catch (tErr) {}
 
-            // ประเมินวัคซีนเด็กนักเรียนแต่ละคนจากประวัติที่ผสานแล้ว
+            // ประเมินวัคซีนเด็กนักเรียนแต่ละคนจากประวัติที่ผสานแล้ว (แยกเกณฑ์ ป.5 หญิง = HPV, ป.6 = dT, ศพด./อ.1-3/ป.1 = EPI 0-5 ปี)
             const evaluatedStudents = (studentsFromDb || []).map(row => {
-                const evalRes = (typeof evaluateChildVaccineStatus === 'function') 
-                    ? evaluateChildVaccineStatus(row, refusedSet)
-                    : { status: 'ครบตามเกณฑ์อายุ', missingVaccines: '' };
                 const rawDob = row.DOB || '';
                 const ageComputed = (typeof calculateAgeString === 'function') ? calculateAgeString(rawDob) : '-';
                 const rowId = String(row.CID || row.cid || '').replace(/\D/g, '').trim();
                 const rowHn = String(row.HN || row.hn || '').trim();
+                const rowName = String(row.fullname || '-').trim();
                 const rowHcode = String(row.school_hcode || row.hcode || '').trim();
                 const rowHname = (typeof getFacilityDisplayName === 'function') ? getFacilityDisplayName(rowHcode) : rowHcode;
                 const homeHcode = String(row.home_hcode || '').trim();
                 const homeHname = homeHcode ? ((typeof getFacilityDisplayName === 'function') ? getFacilityDisplayName(homeHcode) : homeHcode) : '';
+                const rawClass = String(row.class || '-').trim();
+                const rawSex = String(row.sex || '').trim();
+                const isFemale = rawSex === '2' || rawSex === 'หญิง' || /^(ด\.ญ\.|เด็กหญิง|น\.ส\.|นางสาว)/.test(rowName);
+                const sexLabel = rawSex === '1' || /^(ด\.ช\.|เด็กชาย|นาย)/.test(rowName) ? 'ชาย' : (isFemale ? 'หญิง' : '-');
+                const isP5 = /ป\.?\s*5|ประถม.*5|^8$|^08$/.test(rawClass);
+                const isP6 = /ป\.?\s*6|ประถม.*6|^9$|^09$/.test(rawClass);
+                const studentGroup = (isP5 && isFemale) ? 'p5_female' : (isP6 ? 'p6' : 'early_p1');
+                const hpv1Val = row.HPV1 || row.hpv1 || '';
+                const hpv2Val = row.HPV2 || row.hpv2 || '';
+                const dtVal = row.dT || row.dt || row.DT || '';
+                const hasVal = (v) => Boolean(v && String(v).trim() !== '' && String(v).trim() !== '-' && String(v).trim() !== '0');
+                const isRefused = Boolean(
+                    (rowId && refusedSet.has(rowId)) ||
+                    (rowName && refusedSet.has(rowName))
+                );
+
+                let evalRes;
+                if (studentGroup === 'p5_female') {
+                    if (isRefused) {
+                        evalRes = { status: 'ปฏิเสธวัคซีน', missingVaccines: '' };
+                    } else {
+                        const missHpv = [];
+                        if (!hasVal(hpv1Val)) missHpv.push('HPV1');
+                        if (!hasVal(hpv2Val)) missHpv.push('HPV2');
+                        evalRes = missHpv.length === 0
+                            ? { status: 'ครบตามเกณฑ์ (HPV)', missingVaccines: '' }
+                            : { status: 'ขาดวัคซีน', missingVaccines: missHpv.join(', ') };
+                    }
+                } else if (studentGroup === 'p6') {
+                    if (isRefused) {
+                        evalRes = { status: 'ปฏิเสธวัคซีน', missingVaccines: '' };
+                    } else {
+                        evalRes = hasVal(dtVal)
+                            ? { status: 'ครบตามเกณฑ์ (dT)', missingVaccines: '' }
+                            : { status: 'ขาดวัคซีน', missingVaccines: 'dT' };
+                    }
+                } else {
+                    evalRes = (typeof evaluateChildVaccineStatus === 'function')
+                        ? evaluateChildVaccineStatus(row, refusedSet)
+                        : { status: 'ครบตามเกณฑ์อายุ', missingVaccines: '' };
+                }
 
                 return {
                     id: rowId || String(row.id || ''),
                     cid: rowId,
                     hn: rowHn,
-                    fullname: row.fullname || '-',
+                    fullname: rowName,
+                    sex: sexLabel,
+                    studentGroup: studentGroup,
                     birthDate: rawDob,
                     age: ageComputed,
                     school: row.school || '-',
-                    class: row.class || '-',
+                    class: rawClass,
                     typearea: row.typearea || row.type || 1,
                     hcode: rowHcode,
                     hname: rowHname,
@@ -7065,6 +7107,9 @@ body.vcc-dark table td {
                     pcv1: row.PCV1 || '',
                     pcv2: row.PCV2 || '',
                     pcv3: row.PCV3 || '',
+                    hpv1: hpv1Val,
+                    hpv2: hpv2Val,
+                    dt: dtVal,
                     status: evalRes.status,
                     missingVaccines: evalRes.missingVaccines,
                     rawRow: row
@@ -7852,8 +7897,66 @@ body.vcc-dark table td {
                 console.warn('getDtpOutbreakReport: data_student query (optional):', eSt);
             }
 
+            // ดึงข้อมูลวันนัดหมายจากตาราง appoint เพื่อแสดงวันนัดหากมีวันนัด
+            const apptFilterBuilder = (q) => {
+                if (!canSeeAll && userHc) {
+                    const unp = userHcNorm;
+                    const pad = userHc.padStart(5, '0');
+                    q = q.or('hcode.eq.' + userHc + ',hcode.eq.' + unp + ',hcode.eq.' + pad);
+                } else if (filters.hcode && filters.hcode !== 'ทั้งหมด') {
+                    const unp = String(filters.hcode).replace(/^0+/, '');
+                    const pad = String(filters.hcode).padStart(5, '0');
+                    q = q.or('hcode.eq.' + filters.hcode + ',hcode.eq.' + unp + ',hcode.eq.' + pad);
+                }
+                return q;
+            };
+            const nowLocal = new Date();
+            const todayIso = nowLocal.getFullYear() + '-' + String(nowLocal.getMonth() + 1).padStart(2, '0') + '-' + String(nowLocal.getDate()).padStart(2, '0');
+            const upcomingApptsByCid = new Map();
+            const upcomingApptsByFacHn = new Map();
+            try {
+                const apptRows = await fetchAllFromTable('appoint', '*', apptFilterBuilder) || [];
+                const cleanApptVac = (v) => {
+                    if (v === null || v === undefined) return '';
+                    const s = String(v).trim();
+                    return (!s || s === '-' || s === '0' || s === 'undefined' || s === 'null' || s === 'ไม่ระบุ' || s === 'ไม่ระบุวัคซีน') ? '' : s;
+                };
+                const mergeApptToMap = (map, key, isoAppt, vacLabel) => {
+                    if (!key) return;
+                    const existing = map.get(key);
+                    if (!existing || isoAppt < existing.date) {
+                        map.set(key, { date: isoAppt, vacs: vacLabel ? [vacLabel] : [] });
+                    } else if (isoAppt === existing.date && vacLabel && !existing.vacs.includes(vacLabel)) {
+                        existing.vacs.push(vacLabel);
+                    }
+                };
+                apptRows.forEach(a => {
+                    const rawAppt = a.appointdate || a.date || a['วันนัด'] || a['วันที่นัด'] || '';
+                    if (!rawAppt) return;
+                    const isoAppt = (typeof parseThaiDateToISO === 'function') ? parseThaiDateToISO(rawAppt) : String(rawAppt).slice(0, 10);
+                    if (!isoAppt || isoAppt < todayIso) return;
+
+                    const aHcodeNorm = String(a.hcode || '').trim().replace(/^0+/, '');
+                    const aCid = String(a.CID || a.cid || a.id || '').replace(/\D/g, '').trim();
+                    const aCidUnp = aCid.replace(/^0+/, '');
+                    const aHn = String(a.HN || a.hn || '').trim();
+                    const vacLabel = cleanApptVac(a.vaccinename || a.vaccine_name || a.vaccine || a.vaccinecode || a.vaccine_code);
+
+                    if (aCid.length >= 5) {
+                        mergeApptToMap(upcomingApptsByCid, aCid, isoAppt, vacLabel);
+                        if (aCidUnp.length >= 5 && aCidUnp !== aCid) {
+                            mergeApptToMap(upcomingApptsByCid, aCidUnp, isoAppt, vacLabel);
+                        }
+                    }
+                    if (aHcodeNorm && aHn && aHn !== '-' && aHn !== '0') {
+                        mergeApptToMap(upcomingApptsByFacHn, aHcodeNorm + '_' + aHn, isoAppt, vacLabel);
+                    }
+                });
+            } catch (errAppt) {
+                console.warn('getDtpOutbreakReport: could not fetch appoint table', errAppt);
+            }
+
             // ตรวจสอบและ Deduplicate รายชื่อเด็ก
-            const todayIso = new Date().toISOString().slice(0, 10);
             const childMap = new Map();
             (allRows || []).forEach(row => {
                 const rawDob = row.DOB || row.dob || row.birthdate || row['ว/ด/ปเกิด'] || row['วันเกิด'] || '';
@@ -7977,6 +8080,13 @@ body.vcc-dark table td {
                                     schoolMap.get(normName) || 
                                     row.school || '';
 
+                const rowHcodeNorm = rowHcode.replace(/^0+/, '');
+                const matchedAppt =
+                    (cleanCid.length >= 5 && upcomingApptsByCid.get(cleanCid)) ||
+                    (unpaddedCid.length >= 5 && upcomingApptsByCid.get(unpaddedCid)) ||
+                    (rowHcodeNorm && rowHn && rowHn !== '-' && rowHn !== '0' && upcomingApptsByFacHn.get(rowHcodeNorm + '_' + rowHn)) ||
+                    null;
+
                 children.push({
                     id: rowId,
                     cid: rowId,
@@ -8003,6 +8113,8 @@ body.vcc-dark table td {
                     dtp4: doseResults.DTP4,
                     dtp5: doseResults.DTP5,
                     missedDoses: missedDoses,
+                    appointDate: matchedAppt ? matchedAppt.date : '',
+                    appointVac: (matchedAppt && matchedAppt.vacs && matchedAppt.vacs.length > 0) ? matchedAppt.vacs.join(', ') : '',
                     status: status,
                     statusCode: statusCode,
                     rawRow: row
@@ -30389,13 +30501,14 @@ async function loadDtpReportPage() {
                                 <th style="padding:12px 10px; text-align:center; background:#faf5ff;">DTP4 (18ด.)</th>
                                 <th style="padding:12px 10px; text-align:center; background:#f0f9ff;">DTP5 (4ปี)</th>
                                 <th style="padding:12px 12px; text-align:center;">เข็มที่ต้องเร่งรัด</th>
+                                <th style="padding:12px 12px; text-align:center; background:#f0f9ff; color:#0369a1;"><i class="far fa-calendar-check"></i> วันนัด</th>
                                 <th style="padding:12px 12px; text-align:center;">สถานะประเมิน</th>
                                 <th style="padding:12px 12px; text-align:center; width:100px;">จัดการ</th>
                             </tr>
                         </thead>
                         <tbody id="dtpTableBody">
                             <tr>
-                                <td colspan="17" style="text-align:center; padding:30px; color:#64748b;">กำลังโหลดข้อมูล...</td>
+                                <td colspan="19" style="text-align:center; padding:30px; color:#64748b;">กำลังโหลดข้อมูล...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -30420,7 +30533,7 @@ async function loadDtpReportPage() {
             if (tbody) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="17" style="text-align:center; padding:45px 20px; color:#64748b;">
+                        <td colspan="19" style="text-align:center; padding:45px 20px; color:#64748b;">
                             <i class="fas fa-shield-virus" style="font-size:36px; color:#dc2626; margin-bottom:12px; display:inline-block;"></i>
                             <div style="font-size:16px; font-weight:700; color:#1e293b; margin-bottom:6px;">พร้อมประมวลผลรายงานเด็กขาดวัคซีนคอตีบ</div>
                             <div style="font-size:13px; color:#64748b; margin-bottom:16px;">กรุณากดปุ่ม <b>"ประมวลผลข้อมูล"</b> เพื่อดึงข้อมูลรายชื่อเด็กตรวจสอบวัคซีนคอตีบล่าสุดตรงจากฐานข้อมูล</div>
@@ -30978,7 +31091,8 @@ function filterAndDisplayDtpTable() {
 
         // กรองคำค้นหา
         if (searchVal) {
-            const rowText = `${c.cid || ''} ${c.hn || ''} ${c.fullname || ''} ${c.school || ''} ${c.phone || ''} ${c.village || ''} ${c.subdistrict || ''}`.toLowerCase();
+            const apptThaiSearch = (c.appointDate && typeof window.formatThaiDateShort === 'function') ? window.formatThaiDateShort(c.appointDate) : (c.appointDate || '');
+            const rowText = `${c.cid || ''} ${c.hn || ''} ${c.fullname || ''} ${c.school || ''} ${c.phone || ''} ${c.village || ''} ${c.subdistrict || ''} ${c.appointDate || ''} ${apptThaiSearch}`.toLowerCase();
             if (!rowText.includes(searchVal)) return false;
         }
 
@@ -31000,7 +31114,7 @@ function renderDtpTargetTable() {
     if (window.DTP_FILTERED_CHILDREN.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="17" style="text-align:center; padding:40px 20px; color:#64748b;">
+                <td colspan="19" style="text-align:center; padding:40px 20px; color:#64748b;">
                     <div style="font-size:36px; margin-bottom:10px; color:#cbd5e1;"><i class="fas fa-folder-open"></i></div>
                     <div style="font-size:15px; font-weight:600; color:#334155;">ไม่พบข้อมูลเด็กที่ตรงตามเงื่อนไขการค้นหา</div>
                     <div style="font-size:13px; color:#94a3b8; margin-top:4px;">(ลองเปลี่ยนตัวกรองสถานะ หรือเปลี่ยนสถานพยาบาล/หมู่บ้าน)</div>
@@ -31057,6 +31171,19 @@ function renderDtpTargetTable() {
             missedBadges = c.missedDoses.map(m => `<span style="background:#dc2626; color:white; padding:2px 6px; border-radius:4px; font-size:10.5px; font-weight:700; margin-right:3px; display:inline-block;">${esc(m)}</span>`).join('');
         }
 
+        // Render appointment date badge (if available)
+        const apptDateStr = c.appointDate ? ((typeof window.formatThaiDateShort === 'function') ? window.formatThaiDateShort(c.appointDate) : c.appointDate) : '';
+        const apptInlineBadge = apptDateStr ?
+            `<div style="margin-top:3px;"><span style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:1px 6px; border-radius:4px; font-size:10.5px; font-weight:600; display:inline-flex; align-items:center; gap:3px; white-space:nowrap;" title="${esc(c.appointVac ? 'วันนัด: ' + apptDateStr + ' (' + c.appointVac + ')' : 'วันนัด: ' + apptDateStr)}"><i class="far fa-calendar-check" style="font-size:9.5px;"></i> นัด: ${esc(apptDateStr)}</span></div>` : '';
+        const apptCellHtml = apptDateStr ?
+            `<div style="display:inline-flex; flex-direction:column; align-items:center; gap:2px;">
+                <span style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; padding:3px 8px; border-radius:6px; font-size:11.5px; font-weight:700; white-space:nowrap; display:inline-flex; align-items:center; gap:4px;">
+                    <i class="far fa-calendar-alt" style="font-size:10.5px;"></i> ${esc(apptDateStr)}
+                </span>
+                ${c.appointVac ? `<span style="font-size:10.5px; color:#475569; max-width:150px; white-space:normal; line-height:1.25;" title="${esc(c.appointVac)}">${esc(c.appointVac)}</span>` : ''}
+            </div>` :
+            '<span style="color:#cbd5e1; font-size:12px;">-</span>';
+
         const phoneBtn = (c.phone && c.phone !== '-' && c.phone.trim() !== '') ? 
             `<a href="tel:${esc(c.phone)}" class="action-btn" style="background:#dcfce7; color:#15803d; border:none; width:28px; height:28px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; text-decoration:none; margin-right:3px;" title="โทร: ${esc(c.phone)}"><i class="fas fa-phone-alt" style="font-size:11px;"></i></a>` : '';
 
@@ -31072,6 +31199,7 @@ function renderDtpTargetTable() {
                 </td>
                 <td style="padding:10px 12px;">
                     <div style="font-weight:600; color:#0f172a; font-size:13px;">${esc(c.fullname)}</div>
+                    ${apptInlineBadge}
                 </td>
                 <td style="padding:10px 12px; font-size:12px; color:#334155; white-space:nowrap;">
                     ${esc(dobStr)}
@@ -31118,6 +31246,9 @@ function renderDtpTargetTable() {
                 </td>
                 <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
                     ${missedBadges}
+                </td>
+                <td style="padding:10px 12px; text-align:center; background:#f0f9ff;">
+                    ${apptCellHtml}
                 </td>
                 <td style="padding:10px 12px; text-align:center;">
                     ${getStatusBadge(c)}
@@ -31307,6 +31438,7 @@ function viewDtpChildDetail(cidOrHn) {
                     <p><strong>DTP3 (6ด.):</strong> ${c.dtp3 && c.dtp3.given ? '<span style="color:#059669;">ได้รับแล้ว: ' + esc(c.dtp3.date) + '</span>' : (c.dtp3 && c.dtp3.isDue ? '<span style="color:#dc2626; font-weight:700;">ขาดเข็มนี้</span>' : 'ยังไม่ถึงเกณฑ์')}</p>
                     <p><strong>DTP4 (18ด.):</strong> ${c.dtp4 && c.dtp4.given ? '<span style="color:#059669;">ได้รับแล้ว: ' + esc(c.dtp4.date) + '</span>' : (c.dtp4 && c.dtp4.isDue ? '<span style="color:#dc2626; font-weight:700;">ขาดเข็มนี้</span>' : 'ยังไม่ถึงเกณฑ์')}</p>
                     <p><strong>DTP5 (4ปี):</strong> ${c.dtp5 && c.dtp5.given ? '<span style="color:#059669;">ได้รับแล้ว: ' + esc(c.dtp5.date) + '</span>' : (c.dtp5 && c.dtp5.isDue ? '<span style="color:#dc2626; font-weight:700;">ขาดเข็มนี้</span>' : 'ยังไม่ถึงเกณฑ์')}</p>
+                    ${c.appointDate ? '<p><strong>วันนัดหมาย:</strong> <span style="color:#0369a1; font-weight:700;">' + esc((typeof window.formatThaiDateShort === 'function') ? window.formatThaiDateShort(c.appointDate) : c.appointDate) + '</span>' + (c.appointVac ? ' (' + esc(c.appointVac) + ')' : '') + '</p>' : ''}
                     <p><strong>สถานะประเมิน:</strong> <strong>${esc(c.status)}</strong></p>
                 </div>
             `,
@@ -31352,13 +31484,14 @@ function exportDtpExcel() {
                 '#', 'รหัสสถานพยาบาล', 'สถานพยาบาล', 'เลขประจำตัวประชาชน (CID)', 'HN', 'ชื่อ-สกุล',
                 'โรงเรียน / ศพด.', 'ว/ด/ปเกิด', 'อายุปัจจุบัน', 'อายุ (เดือน)', 'ประเภทเด็ก', 'บ้านเลขที่', 'หมู่ที่',
                 'ตำบล', 'เบอร์โทรศัพท์', 'อสม.ผู้รับผิดชอบ', 'DTP1 (2ด.)', 'DTP2 (4ด.)', 'DTP3 (6ด.)', 'DTP4 (18ด.)',
-                'DTP5 (4ปี)', 'เข็มที่ขาด/ต้องฉีดเร่งรัด', 'สถานะการประเมิน'
+                'DTP5 (4ปี)', 'เข็มที่ขาด/ต้องฉีดเร่งรัด', 'วันนัดหมาย', 'สถานะการประเมิน'
             ]
         ];
 
         uniqueChildren.forEach((c, idx) => {
             const facName = (typeof getFacilityDisplayName === 'function') ? getFacilityDisplayName(c.hcode, c.hname) : (c.hname || c.hcode);
             const missedStr = (c.missedDoses && c.missedDoses.length > 0) ? c.missedDoses.join(', ') : 'ครบ';
+            const apptExcelStr = c.appointDate ? (((typeof window.formatThaiDateShort === 'function') ? window.formatThaiDateShort(c.appointDate) : c.appointDate) + (c.appointVac ? ' (' + c.appointVac + ')' : '')) : '-';
             rows.push([
                 idx + 1,
                 c.hcode || '',
@@ -31382,15 +31515,16 @@ function exportDtpExcel() {
                 c.dtp4 && c.dtp4.given ? c.dtp4.date : (c.dtp4 && c.dtp4.isDue ? 'ขาด' : 'ยังไม่ถึงเกณฑ์'),
                 c.dtp5 && c.dtp5.given ? c.dtp5.date : (c.dtp5 && c.dtp5.isDue ? 'ขาด' : 'ยังไม่ถึงเกณฑ์'),
                 missedStr,
+                apptExcelStr,
                 c.status || ''
             ]);
         });
 
         const ws = XLSX.utils.aoa_to_sheet(rows);
         ws['!merges'] = [
-            { s: { r: 0, c: 0 }, e: { r: 0, c: 22 } },
-            { s: { r: 1, c: 0 }, e: { r: 1, c: 22 } },
-            { s: { r: 2, c: 0 }, e: { r: 2, c: 22 } }
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 23 } },
+            { s: { r: 1, c: 0 }, e: { r: 1, c: 23 } },
+            { s: { r: 2, c: 0 }, e: { r: 2, c: 23 } }
         ];
         ws['!cols'] = [
             { wch: 6 },   // #
@@ -31415,6 +31549,7 @@ function exportDtpExcel() {
             { wch: 14 },  // DTP4
             { wch: 14 },  // DTP5
             { wch: 22 },  // เข็มที่ขาด
+            { wch: 22 },  // วันนัดหมาย
             { wch: 26 }   // สถานะประเมิน
         ];
 
@@ -31493,6 +31628,7 @@ function printDtpOutreachSheet() {
                     [ &nbsp; ] ย้ายที่อยู่ / ติดตามไม่ได้
                 </td>
                 <td style="padding:6px 6px; border:1px solid #333; font-size:10px;">
+                    ${c.appointDate ? '<div style="color:#0369a1; font-weight:700; margin-bottom:3px;">นัดเดิม: ' + esc((typeof window.formatThaiDateShort === 'function') ? window.formatThaiDateShort(c.appointDate) : c.appointDate) + '</div>' : ''}
                     วันนัด: ......./......./.......
                 </td>
                 <td style="padding:6px 6px; border:1px solid #333; font-size:10px;">
@@ -31660,6 +31796,9 @@ function printDtpOutreachSheet() {
                         <button id="tabStockLedgerBtn" class="stock-tab-btn" style="border:none; padding:8px 16px; border-radius:6px; font-family:'Kanit'; font-size:13px; font-weight:500; cursor:pointer; background:transparent; color:#64748b;" onclick="switchStockTab('ledger')">
                             <i class="fas fa-list-alt"></i> ประวัติการรับ-จ่าย (Ledger)
                         </button>
+                        <button id="tabStockRequisitionBtn" class="stock-tab-btn" style="border:none; padding:8px 16px; border-radius:6px; font-family:'Kanit'; font-size:13px; font-weight:500; cursor:pointer; background:transparent; color:#64748b;" onclick="switchStockTab('requisition')">
+                            <i class="fas fa-file-invoice"></i> รายงานเบิกวัคซีน
+                        </button>
                     </div>
                 </div>
 
@@ -31716,6 +31855,9 @@ function printDtpOutreachSheet() {
                         </table>
                     </div>
                 </div>
+
+                <!-- Tab 3: Vaccine Requisition Report (รายงานเบิกวัคซีน) -->
+                <div id="stockRequisitionTabWrap" class="stock-tab-content" style="display:none;"></div>
             `;
 
             hideLoading();
@@ -31733,6 +31875,28 @@ function printDtpOutreachSheet() {
         const ledBtn = document.getElementById('tabStockLedgerBtn');
         const balWrap = document.getElementById('stockBalanceTabWrap');
         const ledWrap = document.getElementById('stockLedgerTabWrap');
+        const reqBtn = document.getElementById('tabStockRequisitionBtn');
+        const reqWrap = document.getElementById('stockRequisitionTabWrap');
+
+        if (reqBtn && reqWrap) {
+            if (tab === 'requisition') {
+                [balBtn, ledBtn].forEach(b => { if (b) { b.style.background = 'transparent'; b.style.color = '#64748b'; b.style.boxShadow = 'none'; b.style.fontWeight = '500'; } });
+                reqBtn.style.background = '#fff';
+                reqBtn.style.color = '#1e293b';
+                reqBtn.style.boxShadow = '0 1px 2px rgba(0,0,0,0.05)';
+                reqBtn.style.fontWeight = '600';
+                if (balWrap) balWrap.style.display = 'none';
+                if (ledWrap) ledWrap.style.display = 'none';
+                reqWrap.style.display = 'block';
+                if (typeof renderVaccineRequisitionTab === 'function') renderVaccineRequisitionTab();
+                return;
+            }
+            reqBtn.style.background = 'transparent';
+            reqBtn.style.color = '#64748b';
+            reqBtn.style.boxShadow = 'none';
+            reqBtn.style.fontWeight = '500';
+            reqWrap.style.display = 'none';
+        }
 
         if (tab === 'balance') {
             balBtn.style.background = '#fff';
@@ -31802,6 +31966,10 @@ function printDtpOutreachSheet() {
             if (elExp) elExp.innerHTML = `${(s.expiredCount || 0).toLocaleString()} <span style="font-size:13px; font-weight:400; color:#64748b;">Lot</span>`;
 
             filterStockTables();
+            const reqWrapEl = document.getElementById('stockRequisitionTabWrap');
+            if (reqWrapEl && reqWrapEl.style.display !== 'none' && typeof renderVaccineRequisitionTab === 'function') {
+                renderVaccineRequisitionTab();
+            }
         } catch (e) {
             hideLoading();
             console.error('doLoadVaccineStock error:', e);
@@ -31905,6 +32073,556 @@ function printDtpOutreachSheet() {
                 }).join('');
             }
         }
+    };
+
+    // ============================================================
+    // รายงานเบิกวัคซีน (Vaccine Requisition Report)
+    //  ข้อมูลเบิก: เป้าหมาย(คน) / ต้องการใช้(ขวด) / คงเหลือ(ขวด) / ขอเบิก(ขวด)
+    //  ผลการให้วัคซีนที่ผ่านมา: ผู้รับบริการ(คน) / จำนวนเปิดใช้(ขวด) / อัตราสูญเสีย(%)
+    // ============================================================
+    const REQ_VACCINES = [
+        { code: 'BCG', name: 'BCG (วัณโรค)', doses: 10, wastage: 50 },
+        { code: 'HBV', name: 'HBV (ไวรัสตับอักเสบบี)', doses: 1, wastage: 0 },
+        { code: 'DTP-HB-Hib', name: 'DTP-HB-Hib (คอตีบ-บาดทะยัก-ไอกรน-ตับอักเสบบี-ฮิบ)', doses: 1, wastage: 0 },
+        { code: 'OPV', name: 'OPV (โปลิโอชนิดหยอด)', doses: 20, wastage: 25 },
+        { code: 'IPV', name: 'IPV (โปลิโอชนิดฉีด)', doses: 1, wastage: 0 },
+        { code: 'MMR', name: 'MMR (หัด-คางทูม-หัดเยอรมัน)', doses: 1, wastage: 0 },
+        { code: 'PCV', name: 'PCV (นิวโมค็อกคัส)', doses: 1, wastage: 0 },
+        { code: 'JE', name: 'JE (ไข้สมองอักเสบเจอี)', doses: 1, wastage: 0 },
+        { code: 'Rota', name: 'Rota (โรต้าไวรัส)', doses: 1, wastage: 0 },
+        { code: 'DTP', name: 'DTP (คอตีบ-บาดทะยัก-ไอกรน)', doses: 1, wastage: 0 },
+        { code: 'dT', name: 'dT (คอตีบ-บาดทะยักผู้ใหญ่)', doses: 10, wastage: 25 },
+        { code: 'aP', name: 'aP (ไอกรนชนิดไร้เซลล์)', doses: 1, wastage: 0 },
+        { code: 'HPV', name: 'HPV (มะเร็งปากมดลูก)', doses: 1, wastage: 0 },
+        { code: 'Influenza', name: 'Influenza (ไข้หวัดใหญ่)', doses: 1, wastage: 0 }
+    ];
+
+    // จับคู่รหัส/ชื่อวัคซีน (จากนัดหมายหรือคลัง) เข้ากลุ่มวัคซีนที่ใช้เบิก
+    function mapToReqVaccineGroup(codeOrName) {
+        const raw = String(codeOrName || '').trim();
+        if (!raw) return null;
+        const exact = REQ_VACCINES.find(v => v.code.toUpperCase() === raw.toUpperCase());
+        if (exact) return exact.code;
+        const c = raw.toUpperCase().replace(/[\s_.]/g, '');
+        if (/BCG|วัณโรค/.test(c)) return 'BCG';
+        if (/DTP/.test(c) && /HB/.test(c)) return 'DTP-HB-Hib';
+        if (/^DT(?!P)/.test(c) || /^TD/.test(c)) return 'dT';
+        if (/DTP|DTAP|คอตีบ/.test(c)) return 'DTP';
+        if (/HPV|มะเร็งปากมดลูก/.test(c)) return 'HPV';
+        if (/HB|ตับอักเสบ/.test(c)) return 'HBV';
+        if (/OPV|โอพีวี/.test(c)) return 'OPV';
+        if (/IPV|โปลิโอ/.test(c)) return 'IPV';
+        if (/MMR|^MR|หัด/.test(c)) return 'MMR';
+        if (/PCV|นิวโม/.test(c)) return 'PCV';
+        if (/JE|เจอี/.test(c)) return 'JE';
+        if (/ROTA|โรต้า|^R23$|^R11$|^R12$|^R21$|^R22$/.test(c)) return 'Rota';
+        if (/FLU|ไข้หวัดใหญ่/.test(c)) return 'Influenza';
+        if (/^AP/.test(c)) return 'aP';
+        return null;
+    }
+
+    function reqLocalIsoDate(d) {
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function getReqSelectedHcode() {
+        const facFilterEl = document.getElementById('stockFacilityFilter');
+        const val = facFilterEl ? facFilterEl.value : (APP.currentUser ? APP.currentUser.hcode : '');
+        return (!val || val === 'ทั้งหมด') ? 'ALL' : String(val).padStart(5, '0');
+    }
+
+    function getReqThaiMonthLabel(ym) {
+        if (!ym) return '-';
+        const months = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+        const [y, m] = ym.split('-').map(Number);
+        return months[m - 1] + ' ' + (y + 543);
+    }
+
+    window.renderVaccineRequisitionTab = function() {
+        const wrap = document.getElementById('stockRequisitionTabWrap');
+        if (!wrap) return;
+
+        if (!document.getElementById('reqMonth')) {
+            const now = new Date();
+            const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+            const nextYm = next.getFullYear() + '-' + String(next.getMonth() + 1).padStart(2, '0');
+            const todayIso = reqLocalIsoDate(now);
+            const inpStyle = 'padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-family:Kanit; font-size:13px;';
+            const btnStyle = 'border:none; padding:8px 14px; border-radius:8px; font-family:Kanit; font-size:13px; font-weight:500; cursor:pointer; color:#fff; display:inline-flex; align-items:center; gap:6px;';
+
+            wrap.innerHTML = `
+                <div style="background:#fff; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.06); padding:16px; margin-bottom:14px;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px;">
+                        <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end;">
+                            <div>
+                                <div style="font-size:12px; color:#64748b; margin-bottom:4px; font-weight:500;">เดือนที่ขอเบิก</div>
+                                <input type="month" id="reqMonth" value="${nextYm}" style="${inpStyle}" onchange="loadVaccineRequisitionData()">
+                            </div>
+                            <div>
+                                <div style="font-size:12px; color:#64748b; margin-bottom:4px; font-weight:500;">ผลการให้วัคซีนที่ผ่านมา (ตั้งแต่ วันที่ 1 ของเดือน ถึงวันที่)</div>
+                                <input type="date" id="reqPastDate" value="${todayIso}" style="${inpStyle}" onchange="loadVaccineRequisitionData()">
+                            </div>
+                            <div id="reqFacilityLabel" style="font-size:13px; color:#6366f1; font-weight:600; padding-bottom:8px;"></div>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button style="${btnStyle} background:#0284c7;" onclick="autoFillVaccineRequisition()" title="ดึงเป้าหมายจากรายชื่อนัด, คงเหลือจากคลัง และจำนวนเปิดใช้จากรายการจ่าย"><i class="fas fa-magic"></i> ดึงข้อมูลอัตโนมัติ</button>
+                            <button style="${btnStyle} background:#059669;" onclick="saveVaccineRequisition()"><i class="fas fa-save"></i> บันทึก</button>
+                            <button style="${btnStyle} background:#16a34a;" onclick="exportVaccineRequisitionExcel()"><i class="fas fa-file-excel"></i> Excel</button>
+                            <button style="${btnStyle} background:#475569;" onclick="printVaccineRequisition()"><i class="fas fa-print"></i> พิมพ์ใบเบิก</button>
+                        </div>
+                    </div>
+                    <div style="font-size:11.5px; color:#64748b; margin-top:10px; line-height:1.6;">
+                        <i class="fas fa-info-circle" style="color:#0284c7;"></i>
+                        ช่องสีขาว = กรอกข้อมูล, ช่องสีฟ้า = คำนวณอัตโนมัติ |
+                        <b>อัตราสูญเสีย(%)</b> = (จำนวนเปิดใช้ × โดส/ขวด − ผู้รับบริการ) ÷ (จำนวนเปิดใช้ × โดส/ขวด) × 100 |
+                        <b>ต้องการใช้(ขวด)</b> = เป้าหมาย × [100 ÷ (100 − อัตราสูญเสีย)] ÷ โดส/ขวด (ปัดขึ้น) |
+                        <b>ขอเบิก(ขวด)</b> = ต้องการใช้ − คงเหลือ
+                        <span style="color:#94a3b8;">(หากยังไม่กรอกผู้รับบริการและจำนวนเปิดใช้ จะคำนวณตรงจาก เป้าหมาย ÷ โดส/ขวด โดยไม่บวกอัตราสูญเสีย)</span>
+                    </div>
+                </div>
+
+                <div class="data-table" style="width:100%; overflow-x:auto;">
+                    <table id="reqTable" style="width:100%; border-collapse:collapse;">
+                        <thead>
+                            <tr>
+                                <th rowspan="2" style="text-align:center; width:40px;">#</th>
+                                <th rowspan="2">วัคซีน</th>
+                                <th rowspan="2" style="text-align:center;">โดส/ขวด</th>
+                                <th colspan="4" style="text-align:center; background:#bfdbfe; color:#dc2626; font-weight:700;">ข้อมูลเบิก</th>
+                                <th colspan="3" style="text-align:center; background:#bfdbfe; color:#dc2626; font-weight:700;">ผลการให้วัคซีนที่ผ่านมา <span id="reqPastPeriodLabel" style="color:#1e3a8a; font-weight:500; font-size:11.5px;"></span></th>
+                            </tr>
+                            <tr>
+                                <th style="text-align:center;">เป้าหมาย(คน)</th>
+                                <th style="text-align:center;">ต้องการใช้(ขวด)</th>
+                                <th style="text-align:center;">คงเหลือ(ขวด)</th>
+                                <th style="text-align:center;">ขอเบิก(ขวด)</th>
+                                <th style="text-align:center;">ผู้รับบริการ(คน)</th>
+                                <th style="text-align:center;">จำนวนเปิดใช้(ขวด)</th>
+                                <th style="text-align:center;">อัตราสูญเสีย(%)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reqTbody"></tbody>
+                        <tfoot id="reqTfoot"></tfoot>
+                    </table>
+                </div>
+                <div id="reqSavedInfo" style="font-size:12px; color:#64748b; margin-top:8px;"></div>
+            `;
+        }
+        loadVaccineRequisitionData();
+    };
+
+    function buildReqRowsSkeleton() {
+        return REQ_VACCINES.map(v => ({ code: v.code, name: v.name, doses: v.doses, target: '', remain: '', served: '', opened: '' }));
+    }
+
+    window.loadVaccineRequisitionData = async function() {
+        const hcode = getReqSelectedHcode();
+        const ym = (document.getElementById('reqMonth') || {}).value || '';
+        const facLbl = document.getElementById('reqFacilityLabel');
+        if (facLbl) facLbl.innerHTML = '<i class="fas fa-hospital"></i> ' + esc(hcode === 'ALL' ? 'ทุกสถานพยาบาล (ภาพรวมอำเภอ)' : getFacilityDisplayName(hcode)) + ' | เบิกเดือน ' + esc(getReqThaiMonthLabel(ym));
+        updateReqPastPeriodLabel();
+
+        let rows = buildReqRowsSkeleton();
+        let saved = null;
+        let savedSource = '';
+
+        // 1) ลองโหลดจาก Supabase (ตาราง vaccine_requisition)
+        try {
+            const { data, error } = await supabaseClient.from('vaccine_requisition').select('*').eq('hcode', hcode).eq('req_month', ym);
+            if (!error && data && data.length > 0) {
+                saved = data.map(r => ({
+                    code: r.vaccine_code, target: r.target_persons, remain: r.remaining_vials,
+                    served: r.served_persons, opened: r.opened_vials, doses: r.doses_per_vial,
+                    updated_at: r.updated_at, updated_by: r.updated_by, past_date: r.past_date
+                }));
+                savedSource = 'ฐานข้อมูล';
+            }
+        } catch (e) { /* ตารางยังไม่ถูกสร้าง ใช้ localStorage แทน */ }
+
+        // 2) สำรองจาก localStorage
+        if (!saved) {
+            try {
+                const ls = JSON.parse(localStorage.getItem('vcc_req_' + hcode + '_' + ym) || 'null');
+                if (ls && Array.isArray(ls.rows)) { saved = ls.rows; savedSource = 'เครื่องนี้'; saved.updated_at = ls.updated_at; }
+            } catch (e) {}
+        }
+
+        if (saved) {
+            rows = rows.map(r => {
+                const s = saved.find(x => String(x.code).toUpperCase() === r.code.toUpperCase());
+                if (!s) return r;
+                return Object.assign(r, {
+                    target: s.target ?? '', remain: s.remain ?? '', served: s.served ?? '', opened: s.opened ?? '',
+                    doses: Number(s.doses) || r.doses
+                });
+            });
+            const pastDateEl = document.getElementById('reqPastDate');
+            const savedPast = saved.find && saved.find(x => x.past_date);
+            if (pastDateEl && savedPast && savedPast.past_date) { pastDateEl.value = String(savedPast.past_date).slice(0, 10); updateReqPastPeriodLabel(); }
+        }
+
+        APP.reqRows = rows;
+        renderReqTable();
+
+        const info = document.getElementById('reqSavedInfo');
+        if (info) {
+            if (saved) {
+                const upd = saved[0] && saved[0].updated_at ? saved[0].updated_at : saved.updated_at;
+                info.innerHTML = '<i class="fas fa-check-circle" style="color:#10b981;"></i> โหลดข้อมูลที่บันทึกไว้จาก' + savedSource + (upd ? ' (บันทึกล่าสุด ' + esc(new Date(upd).toLocaleString('th-TH')) + ')' : '');
+            } else {
+                info.innerHTML = '<i class="fas fa-info-circle" style="color:#0284c7;"></i> ยังไม่มีการบันทึกใบเบิกของเดือนนี้ — กด <b>"ดึงข้อมูลอัตโนมัติ"</b> เพื่อเติมข้อมูลเบื้องต้น หรือกรอกข้อมูลเอง';
+            }
+        }
+    };
+
+    function updateReqPastPeriodLabel() {
+        const el = document.getElementById('reqPastPeriodLabel');
+        const pd = (document.getElementById('reqPastDate') || {}).value;
+        if (!el) return;
+        if (!pd) { el.textContent = ''; return; }
+        const start = pd.slice(0, 8) + '01';
+        el.textContent = '(' + formatThaiDate(start) + ' - ' + formatThaiDate(pd) + ')';
+    }
+
+    function calcReqRow(r) {
+        const num = (v) => { const n = Number(v); return (v === '' || v === null || v === undefined || isNaN(n)) ? 0 : n; };
+        const dpv = Math.max(1, num(r.doses) || 1);
+        const target = num(r.target), remain = num(r.remain), served = num(r.served), opened = num(r.opened);
+        const def = (REQ_VACCINES.find(v => v.code === r.code) || {}).wastage || 5;
+        // คำนวณอัตราสูญเสียจริงเฉพาะเมื่อกรอกทั้ง "ผู้รับบริการ" และ "จำนวนเปิดใช้" แล้ว
+        // (ถ้ากรอกเพียงจำนวนเปิดใช้ แต่ยังไม่กรอกผู้รับบริการ จะไม่คำนวณเป็น 100%)
+        const servedFilled = !(r.served === '' || r.served === null || r.served === undefined);
+        let wastage = null;
+        if (opened > 0 && servedFilled) {
+            const openedDoses = opened * dpv;
+            wastage = Math.min(100, Math.max(0, (openedDoses - served) / openedDoses * 100));
+        }
+        // หากยังไม่กรอกผลการให้วัคซีนครบทั้ง 2 ช่อง ให้ใช้อัตราสูญเสีย 0% (คำนวณตรงจาก เป้าหมาย ÷ โดส/ขวด)
+        // หากมีอัตราสูญเสียจริง ให้จำกัดเพดานไม่เกิน 60% (หรือค่ามาตรฐานของวัคซีนนั้นหากสูงกว่า) เพื่อป้องกันค่าผิดปกติ
+        const wCap = Math.max(60, def);
+        const wUse = wastage !== null ? Math.min(wastage, wCap) : 0;
+        const need = target > 0 ? Math.ceil((target * (100 / (100 - wUse))) / dpv - 1e-9) : 0;
+        const request = Math.max(0, need - remain);
+        return { need, request, wastage, wUse, usedDefault: wastage === null };
+    }
+
+    function renderReqTable() {
+        const tbody = document.getElementById('reqTbody');
+        const tfoot = document.getElementById('reqTfoot');
+        if (!tbody) return;
+        const rows = APP.reqRows || [];
+        const inp = 'width:90px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-family:Kanit; font-size:13px; background:#fff;';
+        const calcBox = 'display:inline-block; min-width:90px; padding:6px 8px; border-radius:6px; background:#bfdbfe; color:#1e3a8a; font-weight:700; text-align:center;';
+
+        tbody.innerHTML = rows.map((r, i) => {
+            const c = calcReqRow(r);
+            const wTxt = c.wastage !== null ? c.wastage.toFixed(1) : '-';
+            const wColor = c.wastage === null ? '#1e3a8a' : (c.wastage > ((REQ_VACCINES.find(v => v.code === r.code) || {}).wastage || 5) ? '#dc2626' : '#15803d');
+            return `
+                <tr>
+                    <td style="text-align:center; color:#94a3b8;">${i + 1}</td>
+                    <td style="font-weight:600; color:#0f172a; min-width:200px;">${esc(r.name)}</td>
+                    <td style="text-align:center;"><input type="number" min="1" step="1" value="${esc(r.doses)}" style="${inp} width:60px;" oninput="onReqInput(${i}, 'doses', this.value)"></td>
+                    <td style="text-align:center;"><input type="number" min="0" step="1" value="${esc(r.target)}" style="${inp}" oninput="onReqInput(${i}, 'target', this.value)"></td>
+                    <td style="text-align:center;"><span id="reqNeed_${i}" style="${calcBox}" title="ใช้อัตราสูญเสีย ${c.wUse.toFixed(1)}%${c.usedDefault ? ' (ยังไม่กรอกผู้รับบริการ/เปิดใช้)' : ''}">${c.need.toLocaleString()}</span></td>
+                    <td style="text-align:center;"><input type="number" min="0" step="1" value="${esc(r.remain)}" style="${inp}" oninput="onReqInput(${i}, 'remain', this.value)"></td>
+                    <td style="text-align:center;"><span id="reqRequest_${i}" style="${calcBox} background:#93c5fd; color:#1e40af;">${c.request.toLocaleString()}</span></td>
+                    <td style="text-align:center;"><input type="number" min="0" step="1" value="${esc(r.served)}" style="${inp}" oninput="onReqInput(${i}, 'served', this.value)"></td>
+                    <td style="text-align:center;"><input type="number" min="0" step="1" value="${esc(r.opened)}" style="${inp}" oninput="onReqInput(${i}, 'opened', this.value)"></td>
+                    <td style="text-align:center;"><span id="reqWaste_${i}" style="${calcBox} color:${wColor};">${wTxt}</span></td>
+                </tr>
+            `;
+        }).join('');
+
+        if (tfoot) tfoot.innerHTML = buildReqFooterHtml();
+    }
+
+    function buildReqFooterHtml() {
+        const rows = APP.reqRows || [];
+        let tTarget = 0, tNeed = 0, tRemain = 0, tReq = 0, tServed = 0, tOpened = 0;
+        rows.forEach(r => {
+            const c = calcReqRow(r);
+            tTarget += Number(r.target) || 0; tRemain += Number(r.remain) || 0;
+            tServed += Number(r.served) || 0; tOpened += Number(r.opened) || 0;
+            tNeed += c.need; tReq += c.request;
+        });
+        const td = 'text-align:center; font-weight:700; background:#f1f5f9;';
+        return `<tr><td colspan="3" style="${td} text-align:right;">รวม</td><td style="${td}">${tTarget.toLocaleString()}</td><td style="${td}">${tNeed.toLocaleString()}</td><td style="${td}">${tRemain.toLocaleString()}</td><td style="${td} color:#1e40af;">${tReq.toLocaleString()}</td><td style="${td}">${tServed.toLocaleString()}</td><td style="${td}">${tOpened.toLocaleString()}</td><td style="${td}">-</td></tr>`;
+    }
+
+    window.onReqInput = function(idx, field, value) {
+        const rows = APP.reqRows || [];
+        if (!rows[idx]) return;
+        rows[idx][field] = value;
+        const c = calcReqRow(rows[idx]);
+        const needEl = document.getElementById('reqNeed_' + idx);
+        const reqEl = document.getElementById('reqRequest_' + idx);
+        const wEl = document.getElementById('reqWaste_' + idx);
+        if (needEl) { needEl.textContent = c.need.toLocaleString(); needEl.title = 'ใช้อัตราสูญเสีย ' + c.wUse.toFixed(1) + '%' + (c.usedDefault ? ' (ยังไม่กรอกผู้รับบริการ/เปิดใช้)' : ''); }
+        if (reqEl) reqEl.textContent = c.request.toLocaleString();
+        if (wEl) {
+            wEl.textContent = c.wastage !== null ? c.wastage.toFixed(1) : '-';
+            const def = (REQ_VACCINES.find(v => v.code === rows[idx].code) || {}).wastage || 5;
+            wEl.style.color = c.wastage === null ? '#1e3a8a' : (c.wastage > def ? '#dc2626' : '#15803d');
+        }
+        const tfoot = document.getElementById('reqTfoot');
+        if (tfoot) tfoot.innerHTML = buildReqFooterHtml();
+    };
+
+    window.autoFillVaccineRequisition = async function() {
+        const ym = (document.getElementById('reqMonth') || {}).value || '';
+        const pastDate = (document.getElementById('reqPastDate') || {}).value || reqLocalIsoDate(new Date());
+        const pastStart = pastDate.slice(0, 8) + '01';
+        const hcode = getReqSelectedHcode();
+        showLoading('กำลังดึงข้อมูลเป้าหมาย คงเหลือ ผู้รับบริการ และการเปิดใช้วัคซีน...');
+        try {
+            const targetMap = {}, remainMap = {}, openedMap = {}, servedSets = {};
+
+            // 1) เป้าหมาย(คน): นับจากรายชื่อนัดวัคซีนในเดือนที่ขอเบิก
+            try {
+                const res = await callGAS('getAppointments', [{
+                    hcode: hcode === 'ALL' ? 'ทั้งหมด' : hcode,
+                    userRole: APP.currentUser ? APP.currentUser.role : '',
+                    userHcode: APP.currentUser ? APP.currentUser.hcode : ''
+                }]);
+                (res && res.appointments ? res.appointments : []).forEach(a => {
+                    const iso = String(a[12] || '').slice(0, 10);
+                    if (!iso || iso.slice(0, 7) !== ym) return;
+                    const codes = String(a[10] || '').split(',').map(s => s.trim()).filter(s => s && s !== '-');
+                    const names = String(a[11] || '').split(',').map(s => s.trim()).filter(s => s && s !== '-');
+                    const groups = new Set();
+                    (codes.length ? codes : names).forEach((cd, k) => {
+                        const g = mapToReqVaccineGroup(cd) || mapToReqVaccineGroup(names[k]);
+                        if (g) groups.add(g);
+                    });
+                    groups.forEach(g => { targetMap[g] = (targetMap[g] || 0) + 1; });
+                });
+            } catch (eA) { console.warn('autoFill requisition: appointments', eA); }
+
+            // 2) ผู้รับบริการ(คน): นับจากวันที่รับวัคซีนในตาราง data ในช่วง pastStart - pastDate
+            try {
+                const isAdminAmpur = isAdminAmpurUser();
+                const isSpecialOfficer = isSpecialOfficerUser();
+                const canSeeAll = isAdminAmpur || isSpecialOfficer;
+                const userHc = APP.currentUser ? String(APP.currentUser.hcode || '').trim() : '';
+                const targetHc = (!canSeeAll && userHc) ? userHc : (hcode !== 'ALL' ? hcode : '');
+                const dataRows = [];
+                const PAGE_SIZE = 1000;
+                let from = 0;
+                while (true) {
+                    let q = supabaseClient.from('data').select('*').range(from, from + PAGE_SIZE - 1);
+                    if (targetHc) {
+                        const unp = targetHc.replace(/^0+/, '');
+                        const pad = targetHc.padStart(5, '0');
+                        q = q.or('hcode.eq.' + targetHc + ',hcode.eq.' + unp + ',hcode.eq.' + pad);
+                    }
+                    const { data: batch, error: dErr } = await q;
+                    if (dErr) throw dErr;
+                    if (batch && batch.length > 0) {
+                        dataRows.push(...batch);
+                        if (batch.length < PAGE_SIZE) break;
+                        from += PAGE_SIZE;
+                    } else {
+                        break;
+                    }
+                }
+                const SKIP_COLS = new Set([
+                    'id', 'hcode', 'cid', 'hn', 'fullname', 'childname', 'name', 'dob', 'birthdate',
+                    'type', 'typearea', 'house', 'house_no', 'moo', 'village', 'villname', 'subdistname',
+                    'subdistrict', 'gps', 'father', 'mother', 'phone', 'vhv', 'asm', 'school', 'class',
+                    'status', 'created_at', 'updated_at', 'age', 'hname', 'hospital'
+                ]);
+                dataRows.forEach((row, rIdx) => {
+                    const cid = String(row.CID || row.cid || '').replace(/\D/g, '').trim();
+                    const hn = String(row.HN || row.hn || '').trim();
+                    const hc = String(row.hcode || '').trim().replace(/^0+/, '');
+                    const personKey = cid.length >= 5 ? ('C_' + cid) : (hn && hn !== '-' ? ('H_' + hc + '_' + hn) : ('R_' + rIdx));
+                    Object.keys(row).forEach(col => {
+                        if (SKIP_COLS.has(col.toLowerCase())) return;
+                        const val = row[col];
+                        if (!val || val === '-' || val === '0') return;
+                        const g = mapToReqVaccineGroup(col);
+                        if (!g) return;
+                        const iso = (typeof parseThaiDateToISO === 'function') ? parseThaiDateToISO(val) : String(val).slice(0, 10);
+                        if (iso && iso >= pastStart && iso <= pastDate) {
+                            if (!servedSets[g]) servedSets[g] = new Set();
+                            servedSets[g].add(personKey);
+                        }
+                    });
+                });
+            } catch (eD) { console.warn('autoFill requisition: data vaccination dates', eD); }
+
+            // 3) คงเหลือ(ขวด) และโดส/ขวด: จากคลังวัคซีน (ไม่นับ Lot ที่หมดอายุ)
+            const dosesMap = {};
+            (APP.stockBalances || []).forEach(b => {
+                if (b.status === 'หมดอายุแล้ว') return;
+                const g = mapToReqVaccineGroup(b.vaccine_code) || mapToReqVaccineGroup(b.vaccine_name);
+                if (g) {
+                    remainMap[g] = (remainMap[g] || 0) + Number(b.remaining_vials || 0);
+                    if (Number(b.doses_per_vial) > 0 && !dosesMap[g]) dosesMap[g] = Number(b.doses_per_vial);
+                }
+            });
+
+            // 4) จำนวนเปิดใช้(ขวด): จากรายการจ่ายออกในช่วงผลการให้วัคซีนที่ผ่านมา
+            (APP.stockTransactions || []).forEach(t => {
+                const tt = String(t.transaction_type || '').toUpperCase();
+                if (!(tt === 'ISSUE' || tt === 'จ่ายออก')) return;
+                const d = String(t.transaction_date || '').slice(0, 10);
+                if (!d || d < pastStart || d > pastDate) return;
+                const g = mapToReqVaccineGroup(t.vaccine_code) || mapToReqVaccineGroup(t.vaccine_name);
+                if (g) openedMap[g] = (openedMap[g] || 0) + Number(t.quantity_vials || 0);
+            });
+
+            (APP.reqRows || []).forEach(r => {
+                if (dosesMap[r.code] !== undefined) r.doses = dosesMap[r.code];
+                if (targetMap[r.code] !== undefined) r.target = targetMap[r.code];
+                r.remain = remainMap[r.code] !== undefined ? remainMap[r.code] : (r.remain === '' ? 0 : r.remain);
+                if (servedSets[r.code] && servedSets[r.code].size > 0) {
+                    r.served = servedSets[r.code].size;
+                }
+                if (openedMap[r.code] !== undefined) r.opened = openedMap[r.code];
+            });
+            renderReqTable();
+            hideLoading();
+            Swal.fire({
+                icon: 'success',
+                title: 'ดึงข้อมูลเรียบร้อย',
+                html: '<div style="font-family:Kanit; font-size:13.5px; text-align:left; line-height:1.7;">• เป้าหมาย(คน): จากรายชื่อนัดเดือน ' + esc(getReqThaiMonthLabel(ym)) + '<br>• คงเหลือ(ขวด): จากสต๊อกคงเหลือปัจจุบัน<br>• ผู้รับบริการ(คน): นับจากวันที่รับวัคซีนช่วง ' + esc(formatThaiDate(pastStart)) + ' - ' + esc(formatThaiDate(pastDate)) + '<br>• จำนวนเปิดใช้(ขวด): จากรายการจ่ายออกช่วงเดียวกัน<br><span style="color:#0284c7;">* กรุณาตรวจสอบตัวเลขก่อนกดบันทึก</span></div>',
+                confirmButtonText: 'ตกลง'
+            });
+        } catch (err) {
+            hideLoading();
+            Swal.fire('ผิดพลาด', 'ไม่สามารถดึงข้อมูลอัตโนมัติได้: ' + err.message, 'error');
+        }
+    };
+
+    window.saveVaccineRequisition = async function() {
+        const ym = (document.getElementById('reqMonth') || {}).value || '';
+        const pastDate = (document.getElementById('reqPastDate') || {}).value || null;
+        const hcode = getReqSelectedHcode();
+        if (!ym) return Swal.fire('แจ้งเตือน', 'กรุณาเลือกเดือนที่ขอเบิก', 'warning');
+        const user = APP.currentUser ? (APP.currentUser.fullname || APP.currentUser.username || '') : '';
+        const nowIso = new Date().toISOString();
+        const rows = (APP.reqRows || []).map(r => ({ code: r.code, doses: r.doses, target: r.target, remain: r.remain, served: r.served, opened: r.opened, past_date: pastDate }));
+
+        try { localStorage.setItem('vcc_req_' + hcode + '_' + ym, JSON.stringify({ rows, updated_at: nowIso })); } catch (e) {}
+
+        const toNum = (v) => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v);
+        const payload = (APP.reqRows || []).map(r => {
+            const c = calcReqRow(r);
+            return {
+                hcode: hcode, req_month: ym, vaccine_code: r.code, vaccine_name: r.name,
+                doses_per_vial: toNum(r.doses) || 1,
+                target_persons: toNum(r.target), need_vials: c.need, remaining_vials: toNum(r.remain), request_vials: c.request,
+                past_date: pastDate, served_persons: toNum(r.served), opened_vials: toNum(r.opened),
+                wastage_rate: c.wastage !== null ? Number(c.wastage.toFixed(2)) : null,
+                updated_by: user, updated_at: nowIso
+            };
+        });
+
+        showLoading('กำลังบันทึกใบเบิกวัคซีน...');
+        try {
+            const { error } = await supabaseClient.from('vaccine_requisition').upsert(payload, { onConflict: 'hcode,req_month,vaccine_code' });
+            hideLoading();
+            if (error) {
+                console.warn('saveVaccineRequisition supabase error:', error.message);
+                Swal.fire({ icon: 'info', title: 'บันทึกไว้ในเครื่องนี้แล้ว', html: '<div style="font-family:Kanit; font-size:13px;">ยังไม่สามารถบันทึกลงฐานข้อมูลได้ (' + esc(error.message) + ')<br>กรุณารันไฟล์ <b>create_vaccine_requisition.sql</b> ใน Supabase SQL Editor เพื่อสร้างตาราง</div>' });
+            } else {
+                try { logActivity('STOCK', 'REQUISITION', 'บันทึกใบเบิกวัคซีน ' + hcode + ' เดือน ' + ym); } catch (e) {}
+                Swal.fire({ icon: 'success', title: 'บันทึกใบเบิกวัคซีนเรียบร้อย', timer: 1800, showConfirmButton: false });
+            }
+            const info = document.getElementById('reqSavedInfo');
+            if (info) info.innerHTML = '<i class="fas fa-check-circle" style="color:#10b981;"></i> บันทึกล่าสุด ' + esc(new Date(nowIso).toLocaleString('th-TH')) + (error ? ' (เฉพาะเครื่องนี้)' : '');
+        } catch (err) {
+            hideLoading();
+            Swal.fire('บันทึกไว้ในเครื่องนี้แล้ว', 'ไม่สามารถเชื่อมต่อฐานข้อมูล: ' + err.message, 'info');
+        }
+    };
+
+    function getReqReportRows() {
+        return (APP.reqRows || []).map((r, i) => {
+            const c = calcReqRow(r);
+            return { no: i + 1, name: r.name, doses: Number(r.doses) || 1, target: Number(r.target) || 0, need: c.need, remain: Number(r.remain) || 0, request: c.request, served: Number(r.served) || 0, opened: Number(r.opened) || 0, wastage: c.wastage };
+        });
+    }
+
+    window.exportVaccineRequisitionExcel = function() {
+        if (typeof XLSX === 'undefined') return Swal.fire('ผิดพลาด', 'ไม่พบไลบรารี Excel', 'error');
+        const ym = (document.getElementById('reqMonth') || {}).value || '';
+        const pastDate = (document.getElementById('reqPastDate') || {}).value || '';
+        const hcode = getReqSelectedHcode();
+        const facName = hcode === 'ALL' ? 'ทุกสถานพยาบาล (ภาพรวมอำเภอ)' : getFacilityDisplayName(hcode);
+        const data = getReqReportRows();
+        const aoa = [
+            ['รายงานเบิกวัคซีน — ' + facName],
+            ['เดือนที่ขอเบิก: ' + getReqThaiMonthLabel(ym) + ' | ผลการให้วัคซีนที่ผ่านมา: ' + (pastDate ? formatThaiDate(pastDate.slice(0, 8) + '01') + ' - ' + formatThaiDate(pastDate) : '-')],
+            [],
+            ['ลำดับ', 'วัคซีน', 'โดส/ขวด', 'ข้อมูลเบิก', '', '', '', 'ผลการให้วัคซีนที่ผ่านมา', '', ''],
+            ['', '', '', 'เป้าหมาย(คน)', 'ต้องการใช้(ขวด)', 'คงเหลือ(ขวด)', 'ขอเบิก(ขวด)', 'ผู้รับบริการ(คน)', 'จำนวนเปิดใช้(ขวด)', 'อัตราสูญเสีย(%)']
+        ];
+        let t = { target: 0, need: 0, remain: 0, request: 0, served: 0, opened: 0 };
+        data.forEach(d => {
+            aoa.push([d.no, d.name, d.doses, d.target, d.need, d.remain, d.request, d.served, d.opened, d.wastage !== null ? Number(d.wastage.toFixed(1)) : '-']);
+            Object.keys(t).forEach(k => { t[k] += d[k]; });
+        });
+        aoa.push(['', 'รวม', '', t.target, t.need, t.remain, t.request, t.served, t.opened, '']);
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } },
+            { s: { r: 3, c: 3 }, e: { r: 3, c: 6 } }, { s: { r: 3, c: 7 }, e: { r: 3, c: 9 } },
+            { s: { r: 3, c: 0 }, e: { r: 4, c: 0 } }, { s: { r: 3, c: 1 }, e: { r: 4, c: 1 } }, { s: { r: 3, c: 2 }, e: { r: 4, c: 2 } }
+        ];
+        ws['!cols'] = [{ wch: 7 }, { wch: 44 }, { wch: 9 }, { wch: 13 }, { wch: 15 }, { wch: 13 }, { wch: 13 }, { wch: 16 }, { wch: 17 }, { wch: 15 }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'รายงานเบิกวัคซีน');
+        XLSX.writeFile(wb, 'รายงานเบิกวัคซีน_' + (hcode === 'ALL' ? 'ทั้งอำเภอ' : hcode) + '_' + ym + '.xlsx');
+    };
+
+    window.printVaccineRequisition = function() {
+        const ym = (document.getElementById('reqMonth') || {}).value || '';
+        const pastDate = (document.getElementById('reqPastDate') || {}).value || '';
+        const hcode = getReqSelectedHcode();
+        const facName = hcode === 'ALL' ? 'ทุกสถานพยาบาล (ภาพรวมอำเภอ)' : getFacilityDisplayName(hcode);
+        const data = getReqReportRows();
+        let t = { target: 0, need: 0, remain: 0, request: 0, served: 0, opened: 0 };
+        const bodyRows = data.map(d => {
+            Object.keys(t).forEach(k => { t[k] += d[k]; });
+            return `<tr><td class="c">${d.no}</td><td>${esc(d.name)}</td><td class="c">${d.doses}</td><td class="c">${d.target || ''}</td><td class="c b">${d.need || ''}</td><td class="c">${d.remain || ''}</td><td class="c b">${d.request || ''}</td><td class="c">${d.served || ''}</td><td class="c">${d.opened || ''}</td><td class="c">${d.wastage !== null ? d.wastage.toFixed(1) : ''}</td></tr>`;
+        }).join('');
+        const w = window.open('', '_blank');
+        if (!w) return Swal.fire('แจ้งเตือน', 'กรุณาอนุญาตป๊อปอัป (Popup) เพื่อเปิดหน้าพิมพ์เอกสาร', 'warning');
+        w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>รายงานเบิกวัคซีน</title>
+            <style>
+                @page { size: A4 landscape; margin: 12mm; }
+                body { font-family: 'Sarabun','TH Sarabun New',sans-serif; font-size: 12pt; color:#000; }
+                h2 { text-align:center; margin:0 0 4px; font-size:16pt; }
+                .sub { text-align:center; margin-bottom:10px; }
+                table { width:100%; border-collapse:collapse; }
+                th, td { border:1px solid #333; padding:5px 6px; }
+                th { background:#dbeafe; }
+                th.grp { color:#c00; }
+                .c { text-align:center; } .b { font-weight:bold; }
+                .sign { display:flex; justify-content:space-around; margin-top:40px; text-align:center; }
+            </style></head>
+            <body onload="window.print()">
+                <h2>รายงานเบิกวัคซีน</h2>
+                <div class="sub"><b>หน่วยบริการ:</b> ${esc(facName)} | <b>เดือนที่ขอเบิก:</b> ${esc(getReqThaiMonthLabel(ym))} | <b>ผลการให้วัคซีนที่ผ่านมา:</b> ${pastDate ? esc(formatThaiDate(pastDate.slice(0, 8) + '01')) + ' - ' + esc(formatThaiDate(pastDate)) : '-'}</div>
+                <table>
+                    <thead>
+                        <tr><th rowspan="2">ลำดับ</th><th rowspan="2">วัคซีน</th><th rowspan="2">โดส/ขวด</th><th colspan="4" class="grp">ข้อมูลเบิก</th><th colspan="3" class="grp">ผลการให้วัคซีนที่ผ่านมา</th></tr>
+                        <tr><th>เป้าหมาย(คน)</th><th>ต้องการใช้(ขวด)</th><th>คงเหลือ(ขวด)</th><th>ขอเบิก(ขวด)</th><th>ผู้รับบริการ(คน)</th><th>จำนวนเปิดใช้(ขวด)</th><th>อัตราสูญเสีย(%)</th></tr>
+                    </thead>
+                    <tbody>${bodyRows}
+                        <tr><td colspan="3" class="c b">รวม</td><td class="c b">${t.target}</td><td class="c b">${t.need}</td><td class="c b">${t.remain}</td><td class="c b">${t.request}</td><td class="c b">${t.served}</td><td class="c b">${t.opened}</td><td></td></tr>
+                    </tbody>
+                </table>
+                <div class="sign">
+                    <div>ลงชื่อ ........................................ ผู้ขอเบิก<br>(........................................)<br>วันที่ ......./......./.......</div>
+                    <div>ลงชื่อ ........................................ ผู้อนุมัติ<br>(........................................)<br>วันที่ ......./......./.......</div>
+                    <div>ลงชื่อ ........................................ ผู้จ่าย<br>(........................................)<br>วันที่ ......./......./.......</div>
+                </div>
+            </body></html>`);
+        w.document.close();
     };
 
     function ensureStockModal() {
@@ -32723,13 +33441,14 @@ window.exportDtpBySchoolExcel = async function() {
                     'ลำดับ', 'เลขประจำตัวประชาชน (CID)', 'HN', 'ชื่อ-นามสกุลเด็ก', 'โรงเรียน / ศพด.',
                     'ว/ด/ปเกิด', 'อายุปัจจุบัน', 'บ้านเลขที่', 'หมู่ที่', 'ตำบล', 'เบอร์โทรศัพท์ผู้ปกครอง',
                     'DTP1 (2ด.)', 'DTP2 (4ด.)', 'DTP3 (6ด.)', 'DTP4 (18ด.)', 'DTP5 (4ปี)',
-                    'เข็มที่ขาด/ต้องฉีดเร่งรัด', 'สถานพยาบาลที่รับผิดชอบ', 'ผลการติดตามของโรงเรียน/ครู (บันทึกข้อมูล)'
+                    'เข็มที่ขาด/ต้องฉีดเร่งรัด', 'วันนัดหมาย', 'สถานพยาบาลที่รับผิดชอบ', 'ผลการติดตามของโรงเรียน/ครู (บันทึกข้อมูล)'
                 ]
             ];
 
             list.forEach((c, idx) => {
                 const facName = (typeof getFacilityDisplayName === 'function') ? getFacilityDisplayName(c.hcode, c.hname) : (c.hname || c.hcode);
                 const missedStr = (c.missedDoses && c.missedDoses.length > 0) ? c.missedDoses.join(', ') : 'ขาดวัคซีน';
+                const apptExcelStr = c.appointDate ? ((typeof window.formatThaiDateShort === 'function') ? window.formatThaiDateShort(c.appointDate) : c.appointDate) : '-';
                 rows.push([
                     idx + 1,
                     String(c.cid || c.id || ''),
@@ -32748,6 +33467,7 @@ window.exportDtpBySchoolExcel = async function() {
                     c.dtp4 && c.dtp4.given ? c.dtp4.date : (c.dtp4 && c.dtp4.isDue ? 'ขาด' : 'ยังไม่ถึงเกณฑ์'),
                     c.dtp5 && c.dtp5.given ? c.dtp5.date : (c.dtp5 && c.dtp5.isDue ? 'ขาด' : 'ยังไม่ถึงเกณฑ์'),
                     missedStr,
+                    apptExcelStr,
                     facName,
                     '' // ช่องว่างให้คุณครูหรือเจ้าหน้าที่บันทึกผล
                 ]);
@@ -32755,9 +33475,9 @@ window.exportDtpBySchoolExcel = async function() {
 
             const ws = XLSX.utils.aoa_to_sheet(rows);
             ws['!merges'] = [
-                { s: { r: 0, c: 0 }, e: { r: 0, c: 18 } },
-                { s: { r: 1, c: 0 }, e: { r: 1, c: 18 } },
-                { s: { r: 2, c: 0 }, e: { r: 2, c: 18 } }
+                { s: { r: 0, c: 0 }, e: { r: 0, c: 19 } },
+                { s: { r: 1, c: 0 }, e: { r: 1, c: 19 } },
+                { s: { r: 2, c: 0 }, e: { r: 2, c: 19 } }
             ];
             ws['!cols'] = [
                 { wch: 6 },   // ลำดับ
@@ -32777,6 +33497,7 @@ window.exportDtpBySchoolExcel = async function() {
                 { wch: 12 },  // DTP4
                 { wch: 12 },  // DTP5
                 { wch: 20 },  // เข็มที่ขาด
+                { wch: 16 },  // วันนัดหมาย
                 { wch: 26 },  // สถานพยาบาล
                 { wch: 30 }   // ผลการติดตามของโรงเรียน
             ];
@@ -33038,6 +33759,20 @@ window.exportDtpBySchoolExcel = async function() {
                     </div>
                 </div>
 
+                <!-- TABS: รายชื่อนักเรียน vs ทะเบียนสำรวจข้อมูลนักเรียน -->
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                    <div style="display:inline-flex; background:#e2e8f0; padding:4px; border-radius:10px; gap:4px;">
+                        <button id="stTabListBtn" onclick="switchStudentTab('list')" style="border:none; padding:8px 16px; border-radius:8px; font-family:'Kanit',sans-serif; font-size:13px; font-weight:600; cursor:pointer; background:#ffffff; color:#0f172a; box-shadow:0 1px 3px rgba(0,0,0,0.08); display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-list-ul" style="color:#0284c7;"></i> รายชื่อและประวัติวัคซีนนักเรียน
+                        </button>
+                        <button id="stTabSurveyBtn" onclick="switchStudentTab('survey')" style="border:none; padding:8px 16px; border-radius:8px; font-family:'Kanit',sans-serif; font-size:13px; font-weight:500; cursor:pointer; background:transparent; color:#64748b; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-table" style="color:#7c3aed;"></i> ทะเบียนสำรวจข้อมูลนักเรียน (ป.1 / ป.5 / ป.6)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 1: รายชื่อและประวัติวัคซีนนักเรียน -->
+                <div id="stListTabWrap">
                 <!-- FILTER BAR -->
                 <div style="background:#ffffff; border-radius:12px; padding:16px; border:1px solid #e2e8f0; margin-bottom:16px; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; align-items:end;">
@@ -33051,6 +33786,15 @@ window.exportDtpBySchoolExcel = async function() {
                             <label style="font-size:12px; font-weight:600; color:#475569; display:block; margin-bottom:4px;">โรงเรียน / ศูนย์พัฒนาเด็กเล็ก</label>
                             <select id="stSchoolFilter" style="width:100%; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-family:'Kanit',sans-serif; font-size:13px;">
                                 <option value="ทั้งหมด">-- ทุกโรงเรียน / ศพด. --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-size:12px; font-weight:600; color:#475569; display:block; margin-bottom:4px;">กลุ่มเป้าหมายนักเรียน</label>
+                            <select id="stGroupFilter" style="width:100%; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-family:'Kanit',sans-serif; font-size:13px;">
+                                <option value="ทั้งหมด">-- ทุกกลุ่มเป้าหมาย --</option>
+                                <option value="early_p1">ศพด. / อนุบาล / ป.1</option>
+                                <option value="p5_female">นักเรียนหญิง ป.5 (HPV)</option>
+                                <option value="p6">นักเรียน ป.6 (dT)</option>
                             </select>
                         </div>
                         <div>
@@ -33099,13 +33843,14 @@ window.exportDtpBySchoolExcel = async function() {
                                     <th style="padding:10px 10px;">โรงเรียน / ศูนย์พัฒนาเด็กเล็ก</th>
                                     <th style="padding:10px 8px; text-align:center;">ชั้นเรียน</th>
                                     <th style="padding:10px 8px;">สถานพยาบาล</th>
+                                    <th style="padding:10px 8px; text-align:center;">วัคซีน ป.5/ป.6 (HPV / dT)</th>
                                     <th style="padding:10px 8px; text-align:center;">สถานะวัคซีน</th>
                                     <th style="padding:10px 8px; text-align:center;">วัคซีนที่ขาด</th>
                                 </tr>
                             </thead>
                             <tbody id="stTableBody">
                                 <tr>
-                                    <td colspan="9" style="text-align:center; padding:40px; color:#94a3b8;">
+                                    <td colspan="10" style="text-align:center; padding:40px; color:#94a3b8;">
                                         <i class="fas fa-spinner fa-spin" style="font-size:24px; margin-bottom:8px; display:block;"></i>
                                         กำลังโหลดข้อมูล...
                                     </td>
@@ -33114,6 +33859,10 @@ window.exportDtpBySchoolExcel = async function() {
                         </table>
                     </div>
                 </div>
+                </div> <!-- /#stListTabWrap -->
+
+                <!-- TAB 2: ทะเบียนสำรวจข้อมูลนักเรียน (ป.1 / ป.5 / ป.6) -->
+                <div id="stSurveyTabWrap" style="display:none;"></div>
             `;
 
             // Bind Events
@@ -33123,6 +33872,8 @@ window.exportDtpBySchoolExcel = async function() {
 
             document.getElementById('stFacilityFilter').addEventListener('change', () => fetchAndRenderStudentData(true));
             document.getElementById('stSchoolFilter').addEventListener('change', filterAndDisplayStudentTable);
+            const stGrpEl = document.getElementById('stGroupFilter');
+            if (stGrpEl) stGrpEl.addEventListener('change', filterAndDisplayStudentTable);
             document.getElementById('stClassFilter').addEventListener('change', filterAndDisplayStudentTable);
             document.getElementById('stStatusFilter').addEventListener('change', filterAndDisplayStudentTable);
             document.getElementById('stSearchInput').addEventListener('input', debounce(filterAndDisplayStudentTable, 300));
@@ -33181,6 +33932,10 @@ window.exportDtpBySchoolExcel = async function() {
             if (el) el.innerHTML = '<i class="fas fa-check-circle" style="color:#10b981;"></i> อัปเดตล่าสุด: ' + dateStr + ' ' + timeStr;
 
             filterAndDisplayStudentTable();
+            const surveyWrap = document.getElementById('stSurveyTabWrap');
+            if (surveyWrap && surveyWrap.style.display !== 'none' && typeof renderStudentSurveyTab === 'function') {
+                renderStudentSurveyTab(true);
+            }
         } catch (e) {
             console.error('fetchAndRenderStudentData error:', e);
             window.STUDENT_RAW_DATA = [];
@@ -33226,17 +33981,20 @@ window.exportDtpBySchoolExcel = async function() {
 
     function filterAndDisplayStudentTable() {
         const schEl = document.getElementById('stSchoolFilter');
+        const grpEl = document.getElementById('stGroupFilter');
         const clsEl = document.getElementById('stClassFilter');
         const stsEl = document.getElementById('stStatusFilter');
         const srcEl = document.getElementById('stSearchInput');
 
         const selectedSchool = schEl ? schEl.value : 'ทั้งหมด';
+        const selectedGroup = grpEl ? grpEl.value : 'ทั้งหมด';
         const selectedClass = clsEl ? clsEl.value : 'ทั้งหมด';
         const selectedStatus = stsEl ? stsEl.value : 'ทั้งหมด';
         const searchKeyword = (srcEl ? srcEl.value : '').toLowerCase().trim();
 
         let filtered = (window.STUDENT_RAW_DATA || []).filter(s => {
             if (selectedSchool !== 'ทั้งหมด' && s.school !== selectedSchool) return false;
+            if (selectedGroup !== 'ทั้งหมด' && s.studentGroup !== selectedGroup) return false;
             if (selectedClass !== 'ทั้งหมด' && s.class !== selectedClass) return false;
 
             if (selectedStatus === 'missed' && s.status !== 'ขาดวัคซีน' && !s.status.includes('ขาด')) return false;
@@ -33306,7 +34064,7 @@ window.exportDtpBySchoolExcel = async function() {
         if (nextBtn) nextBtn.disabled = (currPage >= totalPages);
 
         if (total === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:40px; color:#94a3b8;"><i class="fas fa-folder-open" style="font-size:24px; margin-bottom:8px; display:block;"></i>ไม่พบข้อมูลนักเรียนตามเงื่อนไขตัวกรอง</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:40px; color:#94a3b8;"><i class="fas fa-folder-open" style="font-size:24px; margin-bottom:8px; display:block;"></i>ไม่พบข้อมูลนักเรียนตามเงื่อนไขตัวกรอง</td></tr>';
             return;
         }
 
@@ -33330,6 +34088,25 @@ window.exportDtpBySchoolExcel = async function() {
             }
 
             const missingText = s.missingVaccines ? '<span style="color:#dc2626; font-weight:600;">' + esc(s.missingVaccines) + '</span>' : '<span style="color:#10b981;">ครบทุกเข็ม</span>';
+            const fmtVac = (v) => v ? ((typeof window.formatThaiDateShort === 'function') ? window.formatThaiDateShort(v) : v) : '';
+            let schoolVacHtml = '<span style="color:#cbd5e1;">-</span>';
+            if (s.studentGroup === 'p5_female') {
+                const h1 = fmtVac(s.hpv1);
+                const h2 = fmtVac(s.hpv2);
+                schoolVacHtml = '<div style="font-size:11px; line-height:1.5;">' +
+                    '<div><b>HPV1:</b> ' + (h1 ? '<span style="color:#059669; font-weight:600;">' + esc(h1) + '</span>' : '<span style="color:#dc2626;">ยังไม่ได้รับ</span>') + '</div>' +
+                    '<div><b>HPV2:</b> ' + (h2 ? '<span style="color:#059669; font-weight:600;">' + esc(h2) + '</span>' : '<span style="color:#dc2626;">ยังไม่ได้รับ</span>') + '</div>' +
+                    '</div>';
+            } else if (s.studentGroup === 'p6') {
+                const dtS = fmtVac(s.dt);
+                schoolVacHtml = '<div style="font-size:11px;"><b>dT:</b> ' + (dtS ? '<span style="color:#059669; font-weight:600;">' + esc(dtS) + '</span>' : '<span style="color:#dc2626;">ยังไม่ได้รับ</span>') + '</div>';
+            } else if (s.hpv1 || s.hpv2 || s.dt) {
+                const parts = [];
+                if (s.hpv1) parts.push('HPV1: ' + esc(fmtVac(s.hpv1)));
+                if (s.hpv2) parts.push('HPV2: ' + esc(fmtVac(s.hpv2)));
+                if (s.dt) parts.push('dT: ' + esc(fmtVac(s.dt)));
+                schoolVacHtml = '<div style="font-size:11px; color:#059669;">' + parts.join('<br>') + '</div>';
+            }
 
             rowsHtml += `
                 <tr style="border-bottom:1px solid #f1f5f9; background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'}; transition:background 0.15s;" onmouseover="this.style.background='#f0fdf4'" onmouseout="this.style.background='${idx % 2 === 0 ? '#ffffff' : '#f8fafc'}';">
@@ -33339,7 +34116,7 @@ window.exportDtpBySchoolExcel = async function() {
                         <div style="color:#64748b; font-size:11px;">HN: ${esc(s.hn || '-')}</div>
                     </td>
                     <td style="padding:10px 10px; font-weight:600; color:#0f172a;">
-                        <div>${esc(s.fullname)}</div>
+                        <div>${esc(s.fullname)} ${s.sex && s.sex !== '-' ? `<span style="font-size:10px; font-weight:600; padding:1px 5px; border-radius:4px; margin-left:4px; background:${s.sex === 'หญิง' ? '#fce7f3' : '#e0f2fe'}; color:${s.sex === 'หญิง' ? '#be185d' : '#0369a1'};">${esc(s.sex)}</span>` : ''}</div>
                         ${(s.house || s.moo || s.phone) ? `<div style="font-size:11px; color:#64748b; font-weight:normal; margin-top:2px;"><i class="fas fa-home" style="margin-right:2px; color:#94a3b8;"></i> ${esc(s.house ? 'บ.' + s.house : '')} ${esc(s.moo ? 'ม.' + s.moo : '')} ${esc(s.subdistname || '')} ${s.phone ? '<span style="color:#0284c7; margin-left:4px;">📞 ' + esc(s.phone) + '</span>' : ''}</div>` : ''}
                     </td>
                     <td style="padding:10px 8px; color:#475569;">
@@ -33350,11 +34127,14 @@ window.exportDtpBySchoolExcel = async function() {
                         <i class="fas fa-school" style="margin-right:4px; font-size:11px;"></i> ${esc(s.school || '-')}
                     </td>
                     <td style="padding:10px 8px; text-align:center;">
-                        <span style="background:#f1f5f9; padding:2px 8px; border-radius:6px; font-weight:600; font-size:11px; color:#475569;">${esc(s.class || '-')}</span>
+                        <span style="background:${s.studentGroup === 'p5_female' ? '#fce7f3' : (s.studentGroup === 'p6' ? '#ede9fe' : '#f1f5f9')}; padding:2px 8px; border-radius:6px; font-weight:600; font-size:11px; color:${s.studentGroup === 'p5_female' ? '#be185d' : (s.studentGroup === 'p6' ? '#6d28d9' : '#475569')};">${esc(s.class || '-')}</span>
                     </td>
                     <td style="padding:10px 8px; color:#475569; font-size:11px;">
                         <div><i class="fas fa-hospital" style="color:#0284c7; margin-right:2px;"></i> ${esc(s.hname || s.hcode || '-')}</div>
                         ${(s.homeHcode && s.homeHcode !== s.hcode) ? `<div style="font-size:10px; color:#ea580c; margin-top:2px;" title="เด็กนอกเขต/ภูมิลำเนาต่างสถานพยาบาล"><i class="fas fa-map-marker-alt"></i> ภูมิลำเนา: ${esc(s.homeHname || s.homeHcode)}</div>` : ''}
+                    </td>
+                    <td style="padding:10px 8px; text-align:center;">
+                        ${schoolVacHtml}
                     </td>
                     <td style="padding:10px 8px; text-align:center;">
                         ${statusBadge}
@@ -33391,13 +34171,13 @@ window.exportDtpBySchoolExcel = async function() {
                 ['วันที่ออกรายงาน: ' + dateStr + ' | จำนวนนักเรียนทั้งหมด: ' + data.length + ' คน'],
                 [],
                 [
-                    '#', 'รหัสสถานพยาบาล (โรงเรียน)', 'สถานพยาบาล (โรงเรียน)', 'เลขประจำตัวประชาชน (CID)', 'HN', 'ชื่อ - สกุล', 'วันเกิด', 'อายุ',
+                    '#', 'รหัสสถานพยาบาล (โรงเรียน)', 'สถานพยาบาล (โรงเรียน)', 'เลขประจำตัวประชาชน (CID)', 'HN', 'ชื่อ - สกุล', 'เพศ', 'วันเกิด', 'อายุ',
                     'โรงเรียน / ศพด.', 'ชั้นเรียน', 'ประเภทเด็ก (TypeArea)',
                     'บ้านเลขที่', 'หมู่ที่', 'ชื่อหมู่บ้าน', 'ตำบล', 'เบอร์โทรศัพท์', 'ชื่อบิดา', 'ชื่อมารดา', 'อสม.',
                     'รหัสสถานพยาบาลภูมิลำเนา', 'สถานพยาบาลภูมิลำเนา', 'สถานะประเมินวัคซีน', 'วัคซีนที่ขาด (ต้องติดตาม)',
                     'BCG', 'HBV1', 'DTP-HB-Hib1', 'Rota1', 'IPV1', 'DTP-HB-Hib2', 'Rota2', 'IPV2',
                     'DTP-HB-Hib3', 'OPV3', 'Rota3', 'MMR1', 'LJE1', 'DTP4', 'OPV4', 'MMR2', 'LJE2', 'DTP5', 'OPV5',
-                    'PCV1', 'PCV2', 'PCV3'
+                    'PCV1', 'PCV2', 'PCV3', 'HPV1', 'HPV2', 'dT'
                 ]
             ];
 
@@ -33409,6 +34189,7 @@ window.exportDtpBySchoolExcel = async function() {
                     s.cid || '',
                     s.hn || '',
                     s.fullname || '',
+                    s.sex || '',
                     s.birthDate || '',
                     s.age || '',
                     s.school || '',
@@ -33447,7 +34228,10 @@ window.exportDtpBySchoolExcel = async function() {
                     s.opv5 || '',
                     s.pcv1 || '',
                     s.pcv2 || '',
-                    s.pcv3 || ''
+                    s.pcv3 || '',
+                    s.hpv1 || '',
+                    s.hpv2 || '',
+                    s.dt || ''
                 ]);
             });
 
@@ -33463,6 +34247,403 @@ window.exportDtpBySchoolExcel = async function() {
         }
     }
     window.exportStudentVaccineExcel = exportStudentVaccineExcel;
+
+    // ============================================================
+    // ทะเบียนสำรวจข้อมูลจำนวนนักเรียน (ป.1 / ป.5 / ป.6)
+    // ============================================================
+    window.switchStudentTab = function(tab) {
+        const listBtn = document.getElementById('stTabListBtn');
+        const surveyBtn = document.getElementById('stTabSurveyBtn');
+        const listWrap = document.getElementById('stListTabWrap');
+        const surveyWrap = document.getElementById('stSurveyTabWrap');
+        if (!listWrap || !surveyWrap) return;
+
+        if (tab === 'survey') {
+            if (listBtn) { listBtn.style.background = 'transparent'; listBtn.style.color = '#64748b'; listBtn.style.boxShadow = 'none'; listBtn.style.fontWeight = '500'; }
+            if (surveyBtn) { surveyBtn.style.background = '#ffffff'; surveyBtn.style.color = '#0f172a'; surveyBtn.style.boxShadow = '0 1px 3px rgba(0,0,0,0.08)'; surveyBtn.style.fontWeight = '600'; }
+            listWrap.style.display = 'none';
+            surveyWrap.style.display = 'block';
+            renderStudentSurveyTab(false);
+        } else {
+            if (surveyBtn) { surveyBtn.style.background = 'transparent'; surveyBtn.style.color = '#64748b'; surveyBtn.style.boxShadow = 'none'; surveyBtn.style.fontWeight = '500'; }
+            if (listBtn) { listBtn.style.background = '#ffffff'; listBtn.style.color = '#0f172a'; listBtn.style.boxShadow = '0 1px 3px rgba(0,0,0,0.08)'; listBtn.style.fontWeight = '600'; }
+            surveyWrap.style.display = 'none';
+            listWrap.style.display = 'block';
+        }
+    };
+
+    const SURVEY_KEYS = ['p1_count', 'p1_mmr', 'p1_je', 'p1_dt', 'p1_opv', 'p1_ipv', 'p1_bcg', 'p1_hb', 'p5_count', 'p5_hpv', 'p6_count', 'p6_dt'];
+
+    function buildStudentSurveyDataFromRaw() {
+        const raw = window.STUDENT_RAW_DATA || [];
+        const hasVal = (v) => Boolean(v && String(v).trim() !== '' && String(v).trim() !== '-' && String(v).trim() !== '0');
+        const facMap = new Map();
+
+        raw.forEach(s => {
+            const cls = String(s.class || '').trim();
+            const isP1 = /ป\.?\s*1|ประถม.*1|^4$|^04$/.test(cls);
+            const isP5F = s.studentGroup === 'p5_female';
+            const isP6 = s.studentGroup === 'p6';
+            if (!isP1 && !isP5F && !isP6) return;
+
+            const hcode = String(s.hcode || 'ไม่ระบุ').trim();
+            const facName = String(s.hname || (typeof getFacilityDisplayName === 'function' ? getFacilityDisplayName(hcode) : hcode) || hcode).replace(/^รพ\.สต\./, '').trim();
+            const school = String(s.school || 'ยังไม่ระบุโรงเรียน').trim() || 'ยังไม่ระบุโรงเรียน';
+
+            if (!facMap.has(hcode)) {
+                facMap.set(hcode, { hcode, facName, schools: new Map() });
+            }
+            const facObj = facMap.get(hcode);
+            if (!facObj.schools.has(school)) {
+                const row = { school };
+                SURVEY_KEYS.forEach(k => { row[k] = 0; });
+                facObj.schools.set(school, row);
+            }
+            const r = facObj.schools.get(school);
+
+            if (isP1) {
+                r.p1_count += 1;
+                if (!hasVal(s.mmr2)) r.p1_mmr += 1;
+                if (!hasVal(s.lje2)) r.p1_je += 1;
+                if (!hasVal(s.dtp5) && !hasVal(s.dt)) r.p1_dt += 1;
+                if (!hasVal(s.opv5)) r.p1_opv += 1;
+                if (!hasVal(s.ipv1) || !hasVal(s.ipv2)) r.p1_ipv += 1;
+                if (!hasVal(s.bcg)) r.p1_bcg += 1;
+                if (!hasVal(s.hbv1)) r.p1_hb += 1;
+            } else if (isP5F) {
+                r.p5_count += 1;
+                if (!hasVal(s.hpv1) || !hasVal(s.hpv2)) r.p5_hpv += 1;
+            } else if (isP6) {
+                r.p6_count += 1;
+                if (!hasVal(s.dt)) r.p6_dt += 1;
+            }
+        });
+
+        return Array.from(facMap.values())
+            .sort((a, b) => a.hcode.localeCompare(b.hcode))
+            .map(f => ({
+                hcode: f.hcode,
+                facName: f.facName,
+                schools: Array.from(f.schools.values()).sort((a, b) => a.school.localeCompare(b.school, 'th'))
+            }));
+    }
+
+    window.renderStudentSurveyTab = function(forceRebuild = false) {
+        const wrap = document.getElementById('stSurveyTabWrap');
+        if (!wrap) return;
+
+        if (forceRebuild || !window.STUDENT_SURVEY_GROUPS) {
+            window.STUDENT_SURVEY_GROUPS = buildStudentSurveyDataFromRaw();
+        }
+        const groups = window.STUDENT_SURVEY_GROUPS || [];
+
+        const btnStyle = "border:none; padding:8px 14px; border-radius:8px; font-family:'Kanit',sans-serif; font-size:12.5px; font-weight:600; cursor:pointer; color:#fff; display:inline-flex; align-items:center; gap:6px;";
+        const inpBase = "width:54px; padding:4px 4px; border:1px solid rgba(15,23,42,0.18); border-radius:4px; text-align:center; font-family:'Kanit',sans-serif; font-size:12px; font-weight:600; background:rgba(255,255,255,0.75); color:#0f172a;";
+
+        let tbodyHtml = '';
+        const grand = {};
+        SURVEY_KEYS.forEach(k => { grand[k] = 0; });
+
+        if (groups.length === 0) {
+            tbodyHtml = `<tr><td colspan="13" style="text-align:center; padding:40px; color:#64748b; background:#fff;">
+                <i class="fas fa-school" style="font-size:28px; color:#cbd5e1; margin-bottom:8px; display:block;"></i>
+                ยังไม่มีข้อมูลนักเรียน ป.1 / ป.5 (หญิง) / ป.6 ในระบบ — กดปุ่ม <b>"ประมวลผลข้อมูล"</b> หรือ <b>"เพิ่มโรงเรียน"</b>
+            </td></tr>`;
+        } else {
+            groups.forEach((g, gIdx) => {
+                const sub = {};
+                SURVEY_KEYS.forEach(k => { sub[k] = 0; });
+
+                // แถวหัวสถานบริการ (สีเหลืองตามแบบฟอร์ม)
+                tbodyHtml += `
+                    <tr style="background:#ffff00; color:#000000; font-weight:700; border:1px solid #000;">
+                        <td style="padding:7px 10px; border:1px solid #334155; text-align:left; white-space:nowrap;">${esc(g.facName)}</td>
+                        <td style="padding:7px 6px; border:1px solid #334155; text-align:center;"></td>
+                        <td style="padding:7px 6px; border:1px solid #334155; text-align:center;">MMR</td>
+                        <td style="padding:7px 6px; border:1px solid #334155; text-align:center;">JE</td>
+                        <td style="padding:7px 6px; border:1px solid #334155; text-align:center;">dT</td>
+                        <td style="padding:7px 6px; border:1px solid #334155; text-align:center;">OPV</td>
+                        <td style="padding:7px 6px; border:1px solid #334155; text-align:center;">IPV</td>
+                        <td style="padding:7px 6px; border:1px solid #334155; text-align:center;">BCG</td>
+                        <td style="padding:7px 6px; border:1px solid #334155; text-align:center;">HB</td>
+                        <td style="padding:7px 6px; border:1px solid #334155; text-align:center;"></td>
+                        <td style="padding:7px 6px; border:1px solid #334155; text-align:center;">HPV</td>
+                        <td style="padding:7px 6px; border:1px solid #334155; text-align:center;"></td>
+                        <td style="padding:7px 6px; border:1px solid #334155; text-align:center;">dT</td>
+                    </tr>
+                `;
+
+                g.schools.forEach((s, sIdx) => {
+                    SURVEY_KEYS.forEach(k => {
+                        const val = Number(s[k]) || 0;
+                        sub[k] += val;
+                        grand[k] += val;
+                    });
+                    const cell = (k, bg) => `<td style="padding:4px; border:1px solid #334155; text-align:center; background:${bg};">
+                        <input type="number" min="0" step="1" value="${Number(s[k]) || 0}" style="${inpBase}" oninput="onStudentSurveyInput(${gIdx}, ${sIdx}, '${k}', this.value)">
+                    </td>`;
+                    tbodyHtml += `
+                        <tr style="background:#ffffff;">
+                            <td style="padding:6px 10px; border:1px solid #334155; font-weight:500; color:#0f172a; white-space:nowrap;">${esc(s.school)}</td>
+                            ${cell('p1_count', '#d9d2e9')}
+                            ${cell('p1_mmr', '#d9d2e9')}
+                            ${cell('p1_je', '#d9d2e9')}
+                            ${cell('p1_dt', '#d9d2e9')}
+                            ${cell('p1_opv', '#d9d2e9')}
+                            ${cell('p1_ipv', '#d9d2e9')}
+                            ${cell('p1_bcg', '#d9d2e9')}
+                            ${cell('p1_hb', '#d9d2e9')}
+                            ${cell('p5_count', '#b6d7a8')}
+                            ${cell('p5_hpv', '#b6d7a8')}
+                            ${cell('p6_count', '#f9cb9c')}
+                            ${cell('p6_dt', '#f9cb9c')}
+                        </tr>
+                    `;
+                });
+
+                // แถวรวมรายสถานบริการ
+                tbodyHtml += `
+                    <tr style="font-weight:700; color:#0f172a;">
+                        <td style="padding:6px 10px; border:1px solid #334155; background:#f8fafc;">รวม</td>
+                        ${SURVEY_KEYS.map(k => {
+                            const bg = k.startsWith('p1_') ? '#cfc5e3' : (k.startsWith('p5_') ? '#a4cc93' : '#f6b97a');
+                            return `<td id="stSrvSub_${gIdx}_${k}" style="padding:6px; border:1px solid #334155; text-align:center; background:${bg};">${sub[k].toLocaleString()}</td>`;
+                        }).join('')}
+                    </tr>
+                `;
+            });
+
+            // แถวรวมทั้งหมดทั้งอำเภอ
+            tbodyHtml += `
+                <tr style="font-weight:700; color:#0f172a; font-size:13px;">
+                    <td style="padding:8px 10px; border:1px solid #334155; background:#e2e8f0;">รวมทั้งหมด (${groups.length} สถานบริการ)</td>
+                    ${SURVEY_KEYS.map(k => {
+                        const bg = k.startsWith('p1_') ? '#b4a7d6' : (k.startsWith('p5_') ? '#93c47d' : '#f6b26b');
+                        return `<td id="stSrvGrand_${k}" style="padding:8px 6px; border:1px solid #334155; text-align:center; background:${bg};">${grand[k].toLocaleString()}</td>`;
+                    }).join('')}
+                </tr>
+            `;
+        }
+
+        wrap.innerHTML = `
+            <div style="background:#ffffff; border-radius:12px; border:1px solid #e2e8f0; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                    <div>
+                        <div style="font-size:16px; font-weight:700; color:#0f172a;">
+                            <i class="fas fa-clipboard-check" style="color:#7c3aed;"></i> สำรวจข้อมูลจำนวนนักเรียน (คน) และยอดเบิกวัคซีนนักเรียน (Dose)
+                        </div>
+                        <div style="font-size:12px; color:#64748b; margin-top:2px;">
+                            สรุปอัตโนมัติจากฐานข้อมูลนักเรียน แยกรายสถานบริการและโรงเรียน (สามารถแก้ไขตัวเลขในแต่ละช่องได้ทันที)
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button style="${btnStyle} background:#0284c7;" onclick="renderStudentSurveyTab(true)">
+                            <i class="fas fa-sync-alt"></i> คำนวณใหม่จากฐานข้อมูล
+                        </button>
+                        <button style="${btnStyle} background:#7c3aed;" onclick="addStudentSurveySchool()">
+                            <i class="fas fa-plus"></i> เพิ่มโรงเรียน
+                        </button>
+                        <button style="${btnStyle} background:#10b981;" onclick="exportStudentSurveyExcel()">
+                            <i class="fas fa-file-excel"></i> ส่งออก Excel ทะเบียนสำรวจ
+                        </button>
+                        <button style="${btnStyle} background:#475569;" onclick="printStudentSurvey()">
+                            <i class="fas fa-print"></i> พิมพ์ทะเบียนสำรวจ
+                        </button>
+                    </div>
+                </div>
+
+                <div style="overflow-x:auto;">
+                    <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+                        <thead>
+                            <tr>
+                                <th colspan="13" style="padding:8px; text-align:center; font-size:14px; font-weight:700; color:#0f172a; background:#ffffff; border:1px solid #334155;">
+                                    สำรวจข้อมูลจำนวนนักเรียน (คน)
+                                </th>
+                            </tr>
+                            <tr style="font-weight:700; color:#0f172a; white-space:nowrap;">
+                                <th style="padding:8px 10px; border:1px solid #334155; background:#ffffff; min-width:190px; text-align:center;">สถานบริการ</th>
+                                <th style="padding:8px 6px; border:1px solid #334155; background:#d9d2e9; text-align:center;">จำนวน นร. ป1</th>
+                                <th colspan="7" style="padding:8px 6px; border:1px solid #334155; background:#d9d2e9; text-align:center;">เบิกวัคซีนนักเรียน ป.1 (Dose)</th>
+                                <th style="padding:8px 6px; border:1px solid #334155; background:#b6d7a8; text-align:center;">จำนวน นร. ป.5</th>
+                                <th style="padding:8px 6px; border:1px solid #334155; background:#b6d7a8; text-align:center;">เบิกวัคซีนนักเรียน ป.5 (Dose)</th>
+                                <th style="padding:8px 6px; border:1px solid #334155; background:#f9cb9c; text-align:center;">จำนวน นร. ป6</th>
+                                <th style="padding:8px 6px; border:1px solid #334155; background:#f9cb9c; text-align:center;">เบิกวัคซีนนักเรียน ป.6 (Dose)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${tbodyHtml}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+    };
+
+    window.onStudentSurveyInput = function(gIdx, sIdx, key, val) {
+        const groups = window.STUDENT_SURVEY_GROUPS || [];
+        if (!groups[gIdx] || !groups[gIdx].schools[sIdx]) return;
+        groups[gIdx].schools[sIdx][key] = Math.max(0, Number(val) || 0);
+
+        // คำนวณยอดรวมรายสถานบริการ และรวมทั้งหมดใหม่ทันที
+        let subVal = 0;
+        groups[gIdx].schools.forEach(s => { subVal += Number(s[key]) || 0; });
+        const subEl = document.getElementById(`stSrvSub_${gIdx}_${key}`);
+        if (subEl) subEl.textContent = subVal.toLocaleString();
+
+        let grandVal = 0;
+        groups.forEach(g => g.schools.forEach(s => { grandVal += Number(s[key]) || 0; }));
+        const grandEl = document.getElementById(`stSrvGrand_${key}`);
+        if (grandEl) grandEl.textContent = grandVal.toLocaleString();
+    };
+
+    window.addStudentSurveySchool = async function() {
+        const { value: formVal } = await Swal.fire({
+            title: 'เพิ่มโรงเรียนในทะเบียนสำรวจ',
+            html: `
+                <div style="text-align:left; font-family:'Kanit',sans-serif; font-size:13px;">
+                    <label style="font-weight:600; display:block; margin-bottom:4px;">ชื่อสถานบริการ (เช่น ตูหยง, ตาแปด)</label>
+                    <input id="swalSrvFac" class="swal2-input" style="margin:0 0 12px 0; width:100%;" placeholder="ระบุชื่อสถานบริการ">
+                    <label style="font-weight:600; display:block; margin-bottom:4px;">ชื่อโรงเรียน (เช่น รร.บ้านบ่อเตย)</label>
+                    <input id="swalSrvSch" class="swal2-input" style="margin:0; width:100%;" placeholder="ระบุชื่อโรงเรียน">
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: 'เพิ่ม',
+            cancelButtonText: 'ยกเลิก',
+            preConfirm: () => {
+                const fac = (document.getElementById('swalSrvFac') || {}).value.trim();
+                const sch = (document.getElementById('swalSrvSch') || {}).value.trim();
+                if (!fac || !sch) { Swal.showValidationMessage('กรุณากรอกชื่อสถานบริการและชื่อโรงเรียน'); return false; }
+                return { fac, sch };
+            }
+        });
+        if (!formVal) return;
+
+        window.STUDENT_SURVEY_GROUPS = window.STUDENT_SURVEY_GROUPS || [];
+        let grp = window.STUDENT_SURVEY_GROUPS.find(g => g.facName === formVal.fac);
+        if (!grp) {
+            grp = { hcode: formVal.fac, facName: formVal.fac, schools: [] };
+            window.STUDENT_SURVEY_GROUPS.push(grp);
+        }
+        const newRow = { school: formVal.sch };
+        SURVEY_KEYS.forEach(k => { newRow[k] = 0; });
+        grp.schools.push(newRow);
+        renderStudentSurveyTab(false);
+    };
+
+    window.exportStudentSurveyExcel = function() {
+        const groups = window.STUDENT_SURVEY_GROUPS || [];
+        if (groups.length === 0) {
+            return Swal.fire('แจ้งเตือน', 'ไม่มีข้อมูลในทะเบียนสำรวจสำหรับส่งออก', 'info');
+        }
+        if (typeof XLSX === 'undefined') {
+            return Swal.fire('ผิดพลาด', 'ไม่พบไลบรารี Excel', 'error');
+        }
+
+        const aoa = [
+            ['สำรวจข้อมูลจำนวนนักเรียน (คน)'],
+            ['สถานบริการ', 'จำนวน นร. ป1', 'เบิกวัคซีนนักเรียน ป.1 (Dose)', '', '', '', '', '', '', 'จำนวน นร. ป.5', 'เบิกวัคซีนนักเรียน ป.5 (Dose)', 'จำนวน นร. ป6', 'เบิกวัคซีนนักเรียน ป.6 (Dose)']
+        ];
+        const grand = {};
+        SURVEY_KEYS.forEach(k => { grand[k] = 0; });
+
+        groups.forEach(g => {
+            aoa.push([g.facName, '', 'MMR', 'JE', 'dT', 'OPV', 'IPV', 'BCG', 'HB', '', 'HPV', '', 'dT']);
+            const sub = {};
+            SURVEY_KEYS.forEach(k => { sub[k] = 0; });
+            g.schools.forEach(s => {
+                const vals = SURVEY_KEYS.map(k => {
+                    const v = Number(s[k]) || 0;
+                    sub[k] += v;
+                    grand[k] += v;
+                    return v;
+                });
+                aoa.push([s.school, ...vals]);
+            });
+            aoa.push(['รวม', ...SURVEY_KEYS.map(k => sub[k])]);
+        });
+        aoa.push(['รวมทั้งหมด', ...SURVEY_KEYS.map(k => grand[k])]);
+
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 12 } },
+            { s: { r: 1, c: 2 }, e: { r: 1, c: 8 } }
+        ];
+        ws['!cols'] = [
+            { wch: 30 }, { wch: 13 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 },
+            { wch: 13 }, { wch: 24 }, { wch: 13 }, { wch: 24 }
+        ];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'สำรวจข้อมูลนักเรียน');
+        XLSX.writeFile(wb, 'ทะเบียนสำรวจข้อมูลนักเรียน_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+    };
+
+    window.printStudentSurvey = function() {
+        const groups = window.STUDENT_SURVEY_GROUPS || [];
+        if (groups.length === 0) {
+            return Swal.fire('แจ้งเตือน', 'ไม่มีข้อมูลในทะเบียนสำรวจสำหรับพิมพ์', 'info');
+        }
+        const grand = {};
+        SURVEY_KEYS.forEach(k => { grand[k] = 0; });
+        let body = '';
+        groups.forEach(g => {
+            const sub = {};
+            SURVEY_KEYS.forEach(k => { sub[k] = 0; });
+            body += `<tr class="fac"><td class="l">${esc(g.facName)}</td><td></td><td>MMR</td><td>JE</td><td>dT</td><td>OPV</td><td>IPV</td><td>BCG</td><td>HB</td><td></td><td>HPV</td><td></td><td>dT</td></tr>`;
+            g.schools.forEach(s => {
+                SURVEY_KEYS.forEach(k => { const v = Number(s[k]) || 0; sub[k] += v; grand[k] += v; });
+                body += `<tr><td class="l">${esc(s.school)}</td>` +
+                    SURVEY_KEYS.map(k => {
+                        const cls = k.startsWith('p1_') ? 'p1' : (k.startsWith('p5_') ? 'p5' : 'p6');
+                        return `<td class="${cls}">${Number(s[k]) || 0}</td>`;
+                    }).join('') + `</tr>`;
+            });
+            body += `<tr class="b"><td class="l">รวม</td>` +
+                SURVEY_KEYS.map(k => {
+                    const cls = k.startsWith('p1_') ? 'p1' : (k.startsWith('p5_') ? 'p5' : 'p6');
+                    return `<td class="${cls}">${sub[k]}</td>`;
+                }).join('') + `</tr>`;
+        });
+        body += `<tr class="b"><td class="l">รวมทั้งหมด</td>` +
+            SURVEY_KEYS.map(k => {
+                const cls = k.startsWith('p1_') ? 'p1' : (k.startsWith('p5_') ? 'p5' : 'p6');
+                return `<td class="${cls}">${grand[k]}</td>`;
+            }).join('') + `</tr>`;
+
+        const w = window.open('', '_blank');
+        if (!w) return Swal.fire('แจ้งเตือน', 'กรุณาอนุญาตป๊อปอัป (Popup) เพื่อเปิดหน้าพิมพ์เอกสาร', 'warning');
+        w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>สำรวจข้อมูลจำนวนนักเรียน (คน)</title>
+            <style>
+                @page { size: A4 landscape; margin: 10mm; }
+                body { font-family: 'Sarabun','TH Sarabun New',sans-serif; font-size: 11pt; color:#000; }
+                table { width:100%; border-collapse:collapse; }
+                th, td { border:1px solid #000; padding:4px 5px; text-align:center; }
+                .l { text-align:left; }
+                .b { font-weight:bold; }
+                .fac td { background:#ffff00; font-weight:bold; }
+                .p1 { background:#d9d2e9; }
+                .p5 { background:#b6d7a8; }
+                .p6 { background:#f9cb9c; }
+            </style></head>
+            <body onload="window.print()">
+                <table>
+                    <thead>
+                        <tr><th colspan="13" style="font-size:14pt; background:#fff;">สำรวจข้อมูลจำนวนนักเรียน (คน)</th></tr>
+                        <tr>
+                            <th style="background:#fff; width:22%;">สถานบริการ</th>
+                            <th class="p1">จำนวน นร. ป1</th>
+                            <th colspan="7" class="p1">เบิกวัคซีนนักเรียน ป.1 (Dose)</th>
+                            <th class="p5">จำนวน นร. ป.5</th>
+                            <th class="p5">เบิกวัคซีนนักเรียน ป.5 (Dose)</th>
+                            <th class="p6">จำนวน นร. ป6</th>
+                            <th class="p6">เบิกวัคซีนนักเรียน ป.6 (Dose)</th>
+                        </tr>
+                    </thead>
+                    <tbody>${body}</tbody>
+                </table>
+            </body></html>`);
+        w.document.close();
+    };
 
     // ส่งออกแยกรายโรงเรียน
     async function exportStudentBySchoolExcel() {
@@ -33533,12 +34714,12 @@ window.exportDtpBySchoolExcel = async function() {
                 ['วันที่ออกรายงาน: ' + dateStr + ' | จำนวนนักเรียน: ' + studentCount + ' คน'],
                 [],
                 [
-                    '#', 'เลขประจำตัวประชาชน (CID)', 'HN', 'ชื่อ - สกุล', 'วันเกิด', 'อายุ', 'ชั้นเรียน',
+                    '#', 'เลขประจำตัวประชาชน (CID)', 'HN', 'ชื่อ - สกุล', 'เพศ', 'วันเกิด', 'อายุ', 'ชั้นเรียน',
                     'ประเภทเด็ก (TypeArea)', 'บ้านเลขที่', 'หมู่ที่', 'ตำบล', 'เบอร์โทรศัพท์', 'ชื่อบิดา/มารดา',
                     'สถานะประเมินวัคซีน', 'วัคซีนที่ขาด (ต้องติดตาม)',
                     'BCG', 'HBV1', 'DTP1', 'Rota1', 'IPV1', 'DTP2', 'Rota2', 'IPV2',
                     'DTP3', 'OPV3', 'Rota3', 'MMR1', 'LJE1', 'DTP4', 'OPV4', 'MMR2', 'LJE2', 'DTP5', 'OPV5',
-                    'PCV1', 'PCV2', 'PCV3', 'สถานพยาบาล (โรงเรียน)', 'สถานพยาบาล (ภูมิลำเนา)'
+                    'PCV1', 'PCV2', 'PCV3', 'HPV1', 'HPV2', 'dT', 'สถานพยาบาล (โรงเรียน)', 'สถานพยาบาล (ภูมิลำเนา)'
                 ]
             ];
 
@@ -33547,6 +34728,7 @@ window.exportDtpBySchoolExcel = async function() {
                 s.cid || '',
                 s.hn || '',
                 s.fullname || '',
+                s.sex || '',
                 s.birthDate || '',
                 s.age || '',
                 s.class || '',
@@ -33563,6 +34745,7 @@ window.exportDtpBySchoolExcel = async function() {
                 s.rota3 || '', s.mmr1 || '', s.lje1 || '', s.dtp4 || '', s.opv4 || '',
                 s.mmr2 || '', s.lje2 || '', s.dtp5 || '', s.opv5 || '',
                 s.pcv1 || '', s.pcv2 || '', s.pcv3 || '',
+                s.hpv1 || '', s.hpv2 || '', s.dt || '',
                 s.hname || s.hcode || '',
                 s.homeHname || s.homeHcode || ''
             ];
