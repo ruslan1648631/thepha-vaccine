@@ -1,13 +1,18 @@
 /**
  * VCC — Progressive Web App Service Worker
  * ระบบติดตามและเฝ้าระวังวัคซีน อำเภอเทพา
- * Cache Version: vcc-pwa-v1.2 (รองรับ Web Push Notification + ล้างแคชระบบแจ้งเตือนเก่า)
+ * Cache Version: vcc-pwa-v1.3 (แยกโมดูล CSS/JS + รองรับ Web Push Notification)
  */
 
-const CACHE_NAME = 'vcc-cache-v1.2';
+const CACHE_NAME = 'vcc-cache-v1.3';
 const STATIC_ASSETS = [
     './',
     './index.html',
+    './css/style.css?v=20261228',
+    './js/pcv-target.js?v=20261228',
+    './js/dtp-outbreak.js?v=20261228',
+    './js/vaccine-stock.js?v=20261228',
+    './js/student-vaccine.js?v=20261228',
     './manifest.json',
     './icons/icon-192.png',
     './icons/icon-512.png',
