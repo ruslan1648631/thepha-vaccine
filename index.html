@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>ระบบติดตามวัคซีนเด็ก 0-5 ปี อ.เทพา</title>
+    
+    <!-- ===== PWA & MOBILE APP CAPABILITIES ===== -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0284c7">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="VCC เทพา">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    
+    <!-- ===== FONTS & ICONS ===== -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- ===== LIBRARIES ===== -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+    
+    <!-- ===== LEAFLET ===== -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- ===== SUPABASE JS SDK ===== -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="css/style.css?v=20261228">
+</head>
+<body>
+
+    <!-- ============================================================
+    MODERN LOGIN PAGE
+    ============================================================ -->
+    <!-- ============================================================
+     PUBLIC DASHBOARD — หน้าแรกก่อน Login
+     ============================================================ -->
+<div id="publicDashboard" class="public-dashboard-page active">
+    
+    <!-- Top Bar -->
+    <div class="public-topbar">
+        <div class="public-brand">
+            <div class="public-brand-icon"><i class="fas fa-syringe"></i></div>
+            <div class="public-brand-text">
+                <h1>ระบบติดตามวัคซีนเด็ก 0-5 ปี</h1>
+                <p>เครือข่ายสุขภาพอำเภอเทพา</p>
+            </div>
+        </div>
+        
+        <div class="public-actions" style="display:flex; align-items:center; gap:8px;">
+            <button id="publicPwaInstallBtn" class="btn-public-install" onclick="triggerPwaInstall()" style="display:none; background:#e0f2fe; color:#0284c7; border:1px solid #bae6fd; padding:8px 14px; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; align-items:center; gap:6px;">
+                <i class="fas fa-download"></i>
+                <span>ติดตั้งแอป VCC</span>
+            </button>
+            <button class="btn-public-login" onclick="showLoginModal()">
+                <i class="fas fa-lock"></i>
+                <span>เข้าสู่ระบบ</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Content -->
+    <div class="public-body">
+        
+        <!-- Loading -->
+        <div id="publicLoading" class="public-loading">
+            <div class="loading-spinner" style="margin: 0 auto 16px;"></div>
+            <div style="font-size: 14px; color: #64748b;">กำลังโหลดข้อมูลภาพรวม...</div>
+            <div style="font-size: 12px; color: #94a3b8; margin-top: 6px;">ครั้งแรกอาจใช้เวลา 3-5 วินาที</div>
+        </div>
+
+        <!-- Data -->
+        <div id="publicData" style="display: none;">
+            
+            <!-- 🚨 Top Priority: สรุปแผนเร่งรัดและเฝ้าระวังวัคซีนคอตีบไอกรน (DTP Outbreak Response) -->
+            <div id="publicDtpOverviewTop" style="margin-bottom: 20px;"></div>
+
+            <!-- 🚨 Top Priority: สรุปผลการติดตามวัคซีนคอตีบไอกรน แยกสถานพยาบาล -->
+            <div class="public-card" id="publicDtpSummaryCard" style="margin-bottom: 24px; border: 1px solid #fecaca; box-shadow: 0 4px 16px rgba(220,38,38,0.08);">
+                <div class="public-card-header" style="background: linear-gradient(90deg, #fef2f2 0%, #fff 100%); border-bottom: 1px solid #fecaca; flex-wrap: wrap; gap: 8px;">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <i class="fas fa-shield-virus" style="color:#dc2626;"></i>
+                        <span style="font-weight:700; color:#991b1b;">สรุปผลการติดตามวัคซีนคอตีบไอกรน แยกสถานพยาบาล (เป้าหมาย / ผลงาน แยกเข็ม)</span>
+                        <span style="background:#dc2626; color:#fff; font-size:11px; padding:2px 8px; border-radius:999px; font-weight:700;">ติดตามเร่งด่วน</span>
+                    </div>
+                    <span class="public-badge" id="publicDtpZeroBadge" style="background:#991b1b; color:#fff;">Zero Dose: 0 คน</span>
+                </div>
+                <div class="public-table-wrap" id="publicDtpSummaryWrap"></div>
+            </div>
+
+            <!-- Section 1: Hero Stats -->
+            <div class="public-hero">
+                <div class="public-hero-title">
+                    <i class="fas fa-chart-line"></i>
+                    ภาพรวมระบบ
+                    <span class="public-live-dot"></span>
+                </div>
+                <div class="public-stats-grid" id="publicStatsGrid"></div>
+            </div>
+
+            <!-- Section 3: Facility Table -->
+            <div class="public-card">
+                <div class="public-card-header">
+                    <i class="fas fa-hospital"></i>
+                    <span>ความครอบคลุมรายสถานพยาบาล</span>
+                    <span class="public-badge" id="publicFacilityCount">0 แห่ง</span>
+                </div>
+                <div class="public-table-wrap">
+                    <table class="public-modern-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>สถานพยาบาล</th>
+                                <th style="text-align:center;">เป้าหมาย</th>
+                                <th style="text-align:center;">ครบเกณฑ์</th>
+                                <th style="text-align:center;">ร้อยละ</th>
+                                <th style="text-align:center;">สถานะ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="publicFacilitiesBody"></tbody>
+                    </table>
+                </div>
+            </div>
+                                    <!-- ============================================ -->
+            <!-- 🆕 สรุปตามช่วงอายุ — Stat Cards แบบใหม่       -->
+            <!-- ============================================ -->
+            <div class="public-hero" style="margin-top: 24px;">
+                <div class="public-hero-title">
+                    <i class="fas fa-chart-pie"></i>
+                    สรุปความครอบคลุมตามช่วงอายุ (ตามเกณฑ์กระทรวง)
+                </div>
+                <div class="public-stats-grid" id="publicAgeStatsGrid"></div>
+            </div>
+                        <!-- ============================================ -->
+            <!-- 🆕 SECTION: สรุปแยกตำบล                       -->
+            <!-- ============================================ -->
+            <div class="public-card">
+                <div class="public-card-header">
+                    <i class="fas fa-map-marked-alt"></i>
+                    <span>ความครอบคลุมรายตำบล</span>
+                    <span class="public-badge" id="publicSubdistrictCount">0 ตำบล</span>
+                </div>
+                <div class="public-table-wrap">
+                    <table class="public-modern-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>ตำบล</th>
+                                <th style="text-align:center;">เป้าหมาย</th>
+                                <th style="text-align:center;">ครบเกณฑ์</th>
+                                <th style="text-align:center;">ร้อยละ</th>
+                                <th style="text-align:center;">สถานะ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="publicSubdistrictsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- 🆕 SECTION: สรุปแยกหมู่บ้าน (จัดกลุ่มตามตำบล) -->
+            <!-- ============================================ -->
+            <div class="public-card">
+                <div class="public-card-header">
+                    <i class="fas fa-home"></i>
+                    <span>ความครอบคลุมรายหมู่บ้าน</span>
+                    <div style="margin-left:auto; display:flex; gap:6px;">
+                        <button class="public-toggle-btn" onclick="expandAllVillages()">
+                            <i class="fas fa-expand-alt"></i> ขยาย
+                        </button>
+                        <button class="public-toggle-btn" onclick="collapseAllVillages()">
+                            <i class="fas fa-compress-alt"></i> ย่อ
+                        </button>
+                    </div>
+                </div>
+                <div id="publicVillagesContainer"></div>
+            </div>
+
+            <!-- PDPA Notice -->
+            <div class="public-pdpa">
+                <i class="fas fa-shield-alt"></i>
+                <div>
+                    <strong>การคุ้มครองข้อมูลส่วนบุคคล (PDPA)</strong>
+                    <p>ข้อมูลที่แสดงเป็นสถิติภาพรวม ไม่ระบุตัวบุคคล ตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562</p>
+                </div>
+            </div>
+
+            <!-- Footer Info -->
+            <div class="public-footer-info">
+                <span><i class="far fa-clock"></i> อัปเดตล่าสุด: <span id="publicUpdatedAt">-</span></span>
+            </div>
+
+        </div>
+    </div>
+</div>
+    <div id="loginPage" class="login-page">
+    
+    <!-- ✅ ปุ่มปิด (กลับไป Public Dashboard) -->
+    <button class="login-close-btn" onclick="hideLoginModal()" title="กลับหน้าภาพรวม">
+        <i class="fas fa-times"></i>
+    </button>
+        <div class="login-container">
+            <div class="login-card">
+                <div class="login-header">
+                    <div class="icon-wrapper">
+                        <i class="fas fa-syringe"></i>
+                    </div>
+                    <h2>ระบบติดตามวัคซีนเด็ก</h2>
+                    <h1>เครือข่ายสุขภาพอำเภอเทพา</h1>
+                    <p>Thepha Vaccine Tracking System</p>
+                </div>
+                <div class="login-body">
+                    <div class="form-group">
+                        <input type="text" id="loginUsername" placeholder="ชื่อผู้ใช้" autocomplete="username">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div class="form-group">
+                        <input type="password" id="loginPassword" placeholder="รหัสผ่าน" autocomplete="current-password">
+                        <i class="fas fa-lock"></i>
+                    </div>
+                    
+                    <button class="btn-login" id="loginBtn">
+                        <i class="fas fa-sign-in-alt" style="margin-right: 6px;"></i> เข้าสู่ระบบ
+                    </button>
+                    
+                    <div class="divider-container">
+                        <div class="divider-line"></div>
+                        <span class="divider-text">หรือ</span>
+                        <div class="divider-line"></div>
+                    </div>
+
+                    <button id="registerBtn" type="button" class="btn-register">
+                        <i class="fas fa-user-plus" style="margin-right: 6px;"></i> สมัครเข้าใช้งานระบบ
+                    </button>
+
+                    <div id="loginError" class="error-message"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+    MAIN APP
+    ============================================================ -->
+    <div id="appContainer" class="app-container">
+
+        <!-- SIDEBAR -->
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <span class="s-icon"><i class="fas fa-syringe"></i></span>
+                <h3>ระบบติดตามวัคซีนเด็ก</h3>
+                <h4>เครือข่ายสุขภาพอำเภอเทพา</h4>
+                <p id="sidebarSubtitle">ThephaVCC System</p>
+            </div>
+            <div class="sidebar-menu" id="sidebarMenu"></div>
+        </div>
+
+        <!-- MAIN CONTENT -->
+        <div class="main-content" id="mainContent">
+            <!-- TOP BAR -->
+            <div class="top-bar">
+                <div class="top-bar-left">
+                    <div class="menu-toggle" id="menuToggle"><i class="fas fa-bars"></i></div>
+                    <div class="top-bar-title" id="topBarTitle">Dashboard</div>
+                </div>
+                <div class="user-info">
+                    <button id="pwaInstallBtn" class="action-btn" title="ติดตั้งแอป VCC ลงเครื่อง" onclick="triggerPwaInstall()" style="display:none; color:#0284c7; background:#e0f2fe; font-size:12px; font-weight:600; padding:5px 12px; border-radius:8px; border:1px solid #bae6fd; cursor:pointer; align-items:center; gap:6px; margin-right:8px; transition:all 0.2s ease;">
+                        <i class="fas fa-download"></i> <span>ติดตั้งแอป</span>
+                    </button>
+                    <button id="pwaPushBtn" class="action-btn" title="ตั้งค่าการแจ้งเตือน (Web Push)" onclick="openPwaPushSettingsModal()" style="color:#64748b; background:#f1f5f9; font-size:12px; font-weight:600; padding:5px 11px; border-radius:8px; border:1px solid #cbd5e1; cursor:pointer; display:inline-flex; align-items:center; gap:5px; margin-right:8px; transition:all 0.2s ease;">
+                        <i class="fas fa-bell"></i> <span id="pwaPushBtnLabel">แจ้งเตือน</span>
+                    </button>
+                    <button class="action-btn" title="เปลี่ยนสีธีม" onclick="openThemePicker()" style="color: #64748b; font-size: 18px; margin-right: 10px;">
+                        <i class="fas fa-palette"></i>
+                    </button>
+                    <div class="user-avatar" id="userAvatar">U</div>
+                    <div>
+                        <div class="user-name" id="userName">-</div>
+                        <div class="user-role" id="userRoleDisplay">-</div>
+                    </div>
+                    <button class="logout-btn" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> ออก</button>
+                </div>
+                <!-- BOTTOM NAVIGATION (MOBILE) -->
+        <div class="bottom-nav" id="bottomNav">
+            <!-- เมนูจะถูกสร้างอัตโนมัติด้วย JavaScript ตามสิทธิ์ของผู้ใช้ -->
+        </div>
+            </div>
+
+            <!-- CONTENT AREA -->
+            <div class="content-area" id="contentArea">
+              <div id="ptr" class="pull-to-refresh">
+                    <div class="ptr-icon"><i class="fas fa-arrow-down"></i></div>
+                    <div class="ptr-text">ดึงเพื่อรีเฟรช</div>
+                </div>
+                <div id="dashboardPage" class="page"></div>
+                <div id="usersPage" class="page"></div>
+                <div id="accessLogPage" class="page"></div>
+                <div id="categoriesPage" class="page"></div>
+                <div id="manageDataPage" class="page"></div>
+                <div id="childrenPage" class="page"></div>
+                <div id="missingPage" class="page"></div>
+                <div id="appointmentsPage" class="page"></div>
+                <div id="calendarPage" class="page"></div>
+                <div id="trackingFormPage" class="page"></div>
+                <div id="officerTrackingPage" class="page"></div>
+                <div id="reportPage" class="page"></div>
+                <div id="coveragePage" class="page"></div>
+                <div id="duplicateReportPage" class="page"></div>
+                <div id="outOfAreaChildrenPage" class="page"></div>
+                <div id="districtChildSearchPage" class="page"></div>
+                <div id="pcvTargetPage" class="page"></div>
+                <div id="dtpReportPage" class="page"></div>
+                <div id="studentVaccinePage" class="page"></div>
+                <div id="vaccineStockPage" class="page"></div>
+                <div id="vhvFastTrackPage" class="page"></div>
+                <div id="jhcisFeedbackPage" class="page"></div>
+                <div id="foundChildReportPage" class="page"></div>
+                <div id="ossPage" class="page"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+    LOADING OVERLAY
+    ============================================================ -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="loading-box">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">กำลังโหลด...</div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+    JAVASCRIPT
+    ============================================================ -->
+    <!-- Core & Feature Scripts (Modular Architecture) -->
+    <script src="js/core-api.js?v=20261228c"></script>
+    <script src="js/auth-and-nav.js?v=20261228c"></script>
+    <script src="js/dashboard-and-admin.js?v=20261228c"></script>
+    <script src="js/children-missing.js?v=20261228c"></script>
+    <script src="js/appointments.js?v=20261228c"></script>
+    <script src="js/tracking-and-report.js?v=20261228c"></script>
+    <script src="js/manage-data.js?v=20261228c"></script>
+    <script src="js/theme-and-oss.js?v=20261228c"></script>
+    <script src="js/coverage.js?v=20261228c"></script>
+    <script src="js/duplicate-and-search.js?v=20261228c"></script>
+    <script src="js/found-child.js?v=20261228c"></script>
+    <script src="js/pcv-target.js?v=20261228c"></script>
+    <script src="js/dtp-outbreak.js?v=20261228c"></script>
+    <script src="js/vaccine-stock.js?v=20261228c"></script>
+    <script src="js/student-vaccine.js?v=20261228c"></script>
+    <script src="js/vhv-fast-track.js?v=20261228c"></script>
+
+<!-- Mini Appointment Slip Dedicated Print Container -->
+<div id="miniSlipPrintArea" class="mini-slip-print-area"></div>
+
+<!-- Vaccine History Certificate Dedicated Print Container -->
+<div id="vacHistoryPrintArea" class="vac-history-print-area"></div>
+
+<script>
+/* ============================================================================
+ * VCC Thepha — Modern Features (Inlined in index.html)
+ * ============================================================================ */
+(function () {
+  'use strict';
+
+  const OFFLINE_QUEUE_KEY = 'vcc_offline_tracking_queue_v1';
+  const DARK_MODE_KEY = 'vcc_theme_dark_v1';
+  const FONT_SCALE_KEY = 'vcc_font_scale_v1';
+
+  function applySavedAppearance() {
+    try {
+      if (localStorage.getItem(DARK_MODE_KEY) === '1') {
+        document.body.classList.add('vcc-dark');
+      }
+      const scale = parseFloat(localStorage.getItem(FONT_SCALE_KEY) || '1');
+      if (!isNaN(scale) && scale >= 0.85 && scale <= 1.25) {
+        document.documentElement.style.fontSize = (scale * 100).toFixed(0) + '%';
+      }
+    } catch (e) {}
+  }
+
+  window.toggleVccDarkMode = function () {
+    const isDark = document.body.classList.toggle('vcc-dark');
+    try { localStorage.setItem(DARK_MODE_KEY, isDark ? '1' : '0'); } catch (e) {}
+    const btn = document.getElementById('vccDarkBtn');
+    if (btn) btn.innerHTML = isDark ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+  };
+
+  window.adjustVccFontScale = function (delta) {
+    let cur = 1;
+    try { cur = parseFloat(localStorage.getItem(FONT_SCALE_KEY) || '1') || 1; } catch (e) {}
+    const next = delta === 0 ? 1 : Math.min(1.2, Math.max(0.9, Math.round((cur + delta) * 20) / 20));
+    document.documentElement.style.fontSize = (next * 100).toFixed(0) + '%';
+    try { localStorage.setItem(FONT_SCALE_KEY, String(next)); } catch (e) {}
+  };
+
+  function injectTopBarControls() {
+    const topBar = document.querySelector('.top-bar');
+    if (!topBar || document.getElementById('vccModernTopControls')) return;
+    const isDark = document.body.classList.contains('vcc-dark');
+    const wrap = document.createElement('div');
+    wrap.id = 'vccModernTopControls';
+    wrap.style.cssText = 'display:inline-flex; align-items:center; gap:6px; margin-left:auto;';
+    wrap.innerHTML = `
+      <button type="button" onclick="adjustVccFontScale(-0.05)" title="ลดขนาดตัวอักษร"
+              style="padding:5px 8px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-family:Kanit,sans-serif; font-size:12px; font-weight:600; cursor:pointer;">ก-</button>
+      <button type="button" onclick="adjustVccFontScale(0.05)" title="เพิ่มขนาดตัวอักษร"
+              style="padding:5px 8px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-family:Kanit,sans-serif; font-size:12px; font-weight:600; cursor:pointer;">ก+</button>
+      <button type="button" id="vccDarkBtn" onclick="toggleVccDarkMode()" title="สลับโหมดกลางคืน (Dark Mode)"
+              style="padding:5px 10px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; color:#0F4C81; font-size:13px; cursor:pointer;">
+        <i class="fas ${isDark ? 'fa-sun' : 'fa-moon'}"></i>
+      </button>
+    `;
+    topBar.appendChild(wrap);
+  }
+
+  function getOfflineQueue() {
+    try {
+      const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function saveOfflineQueue(arr) {
+    try { localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(arr || [])); } catch (e) {}
+    renderOfflineQueueBanner();
+  }
+
+  window.queueOfflineTracking = function (record) {
+    const q = getOfflineQueue();
+    q.push(Object.assign({ queuedAt: new Date().toISOString() }, record));
+    saveOfflineQueue(q);
+  };
+
+  window.renderOfflineQueueBanner = function () {
+    let banner = document.getElementById('vccOfflineBanner');
+    const q = getOfflineQueue();
+    const isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+    if (!isOffline && q.length === 0) {
+      if (banner) banner.remove();
+      return;
+    }
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'vccOfflineBanner';
+      banner.style.cssText = 'position:fixed; bottom:74px; right:18px; z-index:9990; max-width:340px; background:#0f172a; color:#fff; padding:12px 16px; border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,0.28); font-family:Kanit,sans-serif; font-size:13px; display:flex; align-items:center; justify-content:space-between; gap:12px; border:1px solid rgba(255,255,255,0.15);';
+      document.body.appendChild(banner);
+    }
+    banner.innerHTML = `
+      <div>
+        <div style="font-weight:700; color:${isOffline ? '#fbbf24' : '#34d399'};">
+          <i class="fas ${isOffline ? 'fa-wifi' : 'fa-cloud-upload-alt'}"></i>
+          ${isOffline ? 'โหมดออฟไลน์' : 'รอซิงค์ข้อมูลติดตาม'}
+        </div>
+        <div style="font-size:12px; color:#cbd5e1; margin-top:2px;">ค้างส่ง ${q.length} รายการ</div>
+      </div>
+      ${(!isOffline && q.length > 0)
+        ? `<button type="button" onclick="syncOfflineTrackingQueue()" style="padding:6px 12px; border-radius:8px; border:none; background:#10b981; color:#fff; font-family:Kanit,sans-serif; font-size:12px; font-weight:600; cursor:pointer;">ซิงค์ทันที</button>`
+        : ''}
+    `;
+  };
+
+  window.syncOfflineTrackingQueue = async function () {
+    const q = getOfflineQueue();
+    if (!q.length || typeof supabaseClient === 'undefined' || !supabaseClient) return;
+    const remaining = [];
+    let synced = 0;
+    for (const item of q) {
+      try {
+        const payload = {
+          ChildId: Number(String(item.cid || item.hn || item.id || 0).replace(/\D/g, '')) || 0,
+          ChildName: item.fullname || item.name || '-',
+          Village: item.village || '-',
+          Status: item.status || '-',
+          Remarks: (item.notes || item.remarks || '-') + ' [Offline Sync]',
+          VisitDate: item.visitDate || new Date().toISOString().slice(0, 10),
+          Reporter: (typeof APP !== 'undefined' && APP.currentUser) ? APP.currentUser.username : 'officer',
+          Timestamp: item.queuedAt || new Date().toISOString()
+        };
+        const { error } = await supabaseClient.from('VCC_tracking').insert([payload]);
+        if (error) remaining.push(item);
+        else synced++;
+      } catch (e) {
+        remaining.push(item);
+      }
+    }
+    saveOfflineQueue(remaining);
+    if (synced > 0 && typeof showAlert === 'function') {
+      showAlert(`ซิงค์ข้อมูลติดตามออฟไลน์สำเร็จ ${synced} รายการ`, 'success');
+    }
+  };
+
+  function openModernModal(titleHtml, bodyHtml) {
+    let modal = document.getElementById('vccModernModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'vccModernModal';
+      modal.style.cssText = 'position:fixed; inset:0; z-index:10050; background:rgba(15,23,42,0.58); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; padding:16px;';
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) modal.style.display = 'none';
+      });
+      document.body.appendChild(modal);
+    }
+    modal.style.display = 'flex';
+    modal.innerHTML = `
+      <div class="vcc-modal-card" style="background:#fff; color:#0f172a; width:100%; max-width:920px; max-height:88vh; border-radius:18px; box-shadow:0 24px 60px rgba(15,23,42,0.28); display:flex; flex-direction:column; overflow:hidden; font-family:Kanit,sans-serif;">
+        <div style="background:linear-gradient(135deg,#0F4C81,#0D9488); color:#fff; padding:16px 22px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+          <div style="font-size:17px; font-weight:700; display:flex; align-items:center; gap:10px;">${titleHtml}</div>
+          <button type="button" onclick="document.getElementById('vccModernModal').style.display='none'"
+                  style="width:32px; height:32px; border-radius:8px; border:none; background:rgba(255,255,255,0.2); color:#fff; font-size:16px; cursor:pointer;">✕</button>
+        </div>
+        <div style="padding:20px 22px; overflow-y:auto; flex:1;">${bodyHtml}</div>
+      </div>
+    `;
+  }
+
+  window.openDataQualityModal = async function () {
+    openModernModal('<i class="fas fa-stethoscope"></i> ตรวจสอบคุณภาพข้อมูล (Data Quality Check)',
+      '<div style="text-align:center; padding:40px; color:#64748b;"><i class="fas fa-spinner fa-spin fa-2x" style="color:#0F4C81;"></i><div style="margin-top:10px;">กำลังสแกนฐานข้อมูล...</div></div>');
+    try {
+      const hcode = (typeof APP !== 'undefined' && APP.selectedDashboardFacility && APP.selectedDashboardFacility !== 'ทั้งหมด')
+        ? APP.selectedDashboardFacility
+        : ((typeof APP !== 'undefined' && APP.currentUser && typeof isAdminAmpurUser === 'function' && !isAdminAmpurUser()) ? APP.currentUser.hcode : '');
+      const filterFn = hcode ? (q) => q.eq('hcode', String(hcode).padStart(5, '0')) : null;
+      const rows = (typeof fetchAllFromTable === 'function')
+        ? await fetchAllFromTable('data', 'CID,HN,fullname,DOB,moo,village,hcode,type', filterFn)
+        : [];
+
+      const cidMap = new Map();
+      const issues = [];
+      let badCid = 0, badDob = 0, noVillage = 0, dupCid = 0;
+
+      rows.forEach(r => {
+        const cid = String(r.CID || '').replace(/\D/g, '');
+        const name = r.fullname || '-';
+        const hc = String(r.hcode || '-').trim();
+        const rowIssues = [];
+
+        if (!cid || cid.length !== 13) {
+          badCid++;
+          rowIssues.push('CID ไม่ครบ 13 หลัก');
+        } else {
+          if (!cidMap.has(cid)) cidMap.set(cid, new Set());
+          cidMap.get(cid).add(hc);
+        }
+
+        const iso = (typeof parseThaiDateToISO === 'function') ? parseThaiDateToISO(r.DOB) : '';
+        if (!iso) {
+          badDob++;
+          rowIssues.push('วันเกิดไม่ถูกต้อง');
+        }
+
+        const moo = String(r.moo || r.village || '').trim();
+        if (!moo || moo === '-' || moo === '0') {
+          noVillage++;
+          rowIssues.push('ไม่ระบุหมู่ที่');
+        }
+
+        if (rowIssues.length) {
+          issues.push({ cid: r.CID || '-', name, hcode: hc, dob: r.DOB || '-', detail: rowIssues.join(', ') });
+        }
+      });
+
+      cidMap.forEach((hset, cid) => {
+        if (hset.size > 1) {
+          dupCid++;
+          issues.unshift({ cid, name: '(ซ้ำข้ามหน่วยบริการ)', hcode: Array.from(hset).join(', '), dob: '-', detail: `พบ CID ซ้ำ ${hset.size} แห่ง` });
+        }
+      });
+
+      const escFn = (typeof esc === 'function') ? esc : (s => String(s || ''));
+      const html = `
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:16px;">
+          <div style="padding:12px 14px; border-radius:12px; background:#eff6ff; border:1px solid #bfdbfe;">
+            <div style="font-size:12px; color:#1d4ed8;">ข้อมูลที่ตรวจทั้งหมด</div>
+            <div style="font-size:22px; font-weight:700; color:#0f172a;">${rows.length.toLocaleString()} ราย</div>
+          </div>
+          <div style="padding:12px 14px; border-radius:12px; background:#fef2f2; border:1px solid #fecaca;">
+            <div style="font-size:12px; color:#b91c1c;">CID ผิดรูปแบบ</div>
+            <div style="font-size:22px; font-weight:700; color:#b91c1c;">${badCid} ราย</div>
+          </div>
+          <div style="padding:12px 14px; border-radius:12px; background:#fffbeb; border:1px solid #fde68a;">
+            <div style="font-size:12px; color:#b45309;">ซ้ำข้ามหน่วยบริการ</div>
+            <div style="font-size:22px; font-weight:700; color:#b45309;">${dupCid} CID</div>
+          </div>
+          <div style="padding:12px 14px; border-radius:12px; background:#f8fafc; border:1px solid #cbd5e1;">
+            <div style="font-size:12px; color:#475569;">ไม่ระบุหมู่/วันเกิดผิด</div>
+            <div style="font-size:22px; font-weight:700; color:#334155;">${noVillage + badDob} ราย</div>
+          </div>
+        </div>
+        <div style="font-size:13px; font-weight:700; margin-bottom:8px;">รายการที่ควรตรวจสอบ (แสดงสูงสุด 100 รายการแรกจาก ${issues.length} รายการ)</div>
+        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px; max-height:360px;">
+          <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+            <thead>
+              <tr style="background:#f1f5f9; text-align:left;">
+                <th style="padding:8px 10px;">CID</th>
+                <th style="padding:8px 10px;">ชื่อ-สกุล</th>
+                <th style="padding:8px 10px;">หน่วยบริการ</th>
+                <th style="padding:8px 10px;">ประเด็นที่พบ</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${issues.slice(0, 100).map(it => `
+                <tr style="border-top:1px solid #e2e8f0;">
+                  <td style="padding:7px 10px; font-family:monospace;">${escFn(it.cid)}</td>
+                  <td style="padding:7px 10px; font-weight:600;">${escFn(it.name)}</td>
+                  <td style="padding:7px 10px;">${escFn(it.hcode)}</td>
+                  <td style="padding:7px 10px; color:#b91c1c; font-weight:500;">${escFn(it.detail)}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="4" style="padding:20px; text-align:center; color:#10b981; font-weight:600;">ไม่พบข้อผิดพลาดของข้อมูล</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+      openModernModal('<i class="fas fa-stethoscope"></i> ตรวจสอบคุณภาพข้อมูล (Data Quality Check)', html);
+    } catch (err) {
+      openModernModal('<i class="fas fa-stethoscope"></i> ตรวจสอบคุณภาพข้อมูล', `<div style="color:#ef4444;">เกิดข้อผิดพลาด: ${err.message}</div>`);
+    }
+  };
+
+  window.openVaccineForecastModal = async function () {
+    openModernModal('<i class="fas fa-syringe"></i> คาดการณ์ความต้องการวัคซีน (30 วันข้างหน้า)',
+      '<div style="text-align:center; padding:40px; color:#64748b;"><i class="fas fa-spinner fa-spin fa-2x" style="color:#0D9488;"></i><div style="margin-top:10px;">กำลังคำนวณจากตารางนัดหมาย...</div></div>');
+    try {
+      const hcode = (typeof APP !== 'undefined' && APP.selectedDashboardFacility && APP.selectedDashboardFacility !== 'ทั้งหมด')
+        ? APP.selectedDashboardFacility
+        : ((typeof APP !== 'undefined' && APP.currentUser && typeof isAdminAmpurUser === 'function' && !isAdminAmpurUser()) ? APP.currentUser.hcode : null);
+
+      let list = [];
+      let sourceLabel = 'PostgreSQL RPC';
+      try {
+        const { data: rpcData, error: rpcErr } = await supabaseClient.rpc('get_vaccine_forecast_rpc', { p_hcode: hcode || null, p_days: 30 });
+        if (!rpcErr && Array.isArray(rpcData)) {
+          list = rpcData;
+        } else {
+          throw new Error('RPC fallback');
+        }
+      } catch (e) {
+        sourceLabel = 'Client Calculation (appoint)';
+        const today = new Date().toISOString().slice(0, 10);
+        const end = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+        let q = supabaseClient.from('appoint').select('vaccinename,vaccinecode,hcode,appointdate').gte('appointdate', today).lte('appointdate', end);
+        if (hcode) q = q.eq('hcode', String(hcode).padStart(5, '0'));
+        const { data: appts } = await q.limit(5000);
+        const map = new Map();
+        (appts || []).forEach(a => {
+          const vn = String(a.vaccinename || a.vaccinecode || 'ไม่ระบุวัคซีน').trim() || 'ไม่ระบุวัคซีน';
+          map.set(vn, (map.get(vn) || 0) + 1);
+        });
+        list = Array.from(map.entries())
+          .map(([vaccine_name, scheduled_doses]) => ({
+            vaccine_name,
+            scheduled_doses,
+            recommended_with_buffer: Math.ceil(scheduled_doses * 1.1)
+          }))
+          .sort((a, b) => b.scheduled_doses - a.scheduled_doses);
+      }
+
+      const totalDoses = list.reduce((s, r) => s + Number(r.scheduled_doses || 0), 0);
+      const escFn = (typeof esc === 'function') ? esc : (s => String(s || ''));
+      const html = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding:12px 16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px;">
+          <div>
+            <div style="font-size:13px; color:#166534; font-weight:700;">รวมยอดนัดหมายวัคซีนทั้งหมด 30 วันข้างหน้า: ${totalDoses.toLocaleString()} โดส</div>
+            <div style="font-size:12px; color:#475569;">แนะนำสำรองเพิ่ม +10% เผื่อสูญเสีย/เด็กนอกนัด (${sourceLabel})</div>
+          </div>
+        </div>
+        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
+          <table style="width:100%; border-collapse:collapse; font-size:13px;">
+            <thead>
+              <tr style="background:#0F4C81; color:#fff; text-align:left;">
+                <th style="padding:9px 12px;">ชนิดวัคซีน</th>
+                <th style="padding:9px 12px; text-align:right;">จำนวนตามนัด (โดส)</th>
+                <th style="padding:9px 12px; text-align:right;">แนะนำเบิกสำรอง +10%</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map((r, i) => `
+                <tr style="border-top:1px solid #e2e8f0; background:${i % 2 ? '#f8fafc' : '#fff'};">
+                  <td style="padding:8px 12px; font-weight:600;">${escFn(r.vaccine_name)}</td>
+                  <td style="padding:8px 12px; text-align:right;">${Number(r.scheduled_doses).toLocaleString()}</td>
+                  <td style="padding:8px 12px; text-align:right; font-weight:700; color:#0D9488;">${Number(r.recommended_with_buffer).toLocaleString()}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="3" style="padding:20px; text-align:center; color:#64748b;">ไม่พบรายการนัดหมายในช่วง 30 วันข้างหน้า</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+      openModernModal('<i class="fas fa-syringe"></i> คาดการณ์ความต้องการวัคซีน (30 วันข้างหน้า)', html);
+    } catch (err) {
+      openModernModal('<i class="fas fa-syringe"></i> คาดการณ์วัคซีน', `<div style="color:#ef4444;">เกิดข้อผิดพลาด: ${err.message}</div>`);
+    }
+  };
+
+  window.openProactiveReminderModal = async function () {
+    openModernModal('<i class="fas fa-bell"></i> สรุปแจ้งเตือนนัดหมายวันพรุ่งนี้',
+      '<div style="text-align:center; padding:40px; color:#64748b;"><i class="fas fa-spinner fa-spin fa-2x" style="color:#f59e0b;"></i><div style="margin-top:10px;">กำลังดึงรายการนัดหมายวันพรุ่งนี้...</div></div>');
+    try {
+      const tmr = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      const hcode = (typeof APP !== 'undefined' && APP.selectedDashboardFacility && APP.selectedDashboardFacility !== 'ทั้งหมด')
+        ? APP.selectedDashboardFacility
+        : ((typeof APP !== 'undefined' && APP.currentUser && typeof isAdminAmpurUser === 'function' && !isAdminAmpurUser()) ? APP.currentUser.hcode : '');
+      let q = supabaseClient.from('appoint').select('fullname,moo,vaccinename,vaccinecode,phone,hcode').eq('appointdate', tmr);
+      if (hcode) q = q.eq('hcode', String(hcode).padStart(5, '0'));
+      const { data: rows } = await q.limit(200);
+      const list = rows || [];
+
+      const summaryLines = [
+        `📢 แจ้งเตือนนัดหมายรับวัคซีนพรุ่งนี้ (${tmr})`,
+        `จำนวนทั้งหมด: ${list.length} ราย`,
+        ...list.slice(0, 20).map((r, i) => `${i + 1}. ${r.fullname || '-'} (หมู่ ${r.moo || '-'}) — ${r.vaccinename || r.vaccinecode || '-'}`)
+      ];
+      const msgText = summaryLines.join('\n');
+      const escFn = (typeof esc === 'function') ? esc : (s => String(s || ''));
+
+      openModernModal('<i class="fas fa-bell"></i> สรุปแจ้งเตือนนัดหมายวันพรุ่งนี้', `
+        <div style="margin-bottom:12px; font-size:13px; color:#334155;">
+          พบเด็กที่มีนัดรับวัคซีนในวันพรุ่งนี้ (${tmr}) จำนวน <b>${list.length}</b> ราย สามารถคัดลอกข้อความเพื่อส่งให้ อสม. ในกลุ่มไลน์ได้ทันที:
+        </div>
+        <textarea id="vccReminderText" rows="8" style="width:100%; padding:10px; border-radius:10px; border:1px solid #cbd5e1; font-family:Kanit,sans-serif; font-size:13px;">${escFn(msgText)}</textarea>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+          <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('vccReminderText').value); if(typeof showAlert==='function') showAlert('คัดลอกข้อความแจ้งเตือนแล้ว','success');"
+                  style="padding:8px 16px; border-radius:10px; border:none; background:#0F4C81; color:#fff; font-family:Kanit,sans-serif; font-size:13px; font-weight:600; cursor:pointer;">
+            <i class="fas fa-copy"></i> คัดลอกข้อความส่ง LINE / อสม.
+          </button>
+        </div>
+      `);
+    } catch (err) {
+      openModernModal('<i class="fas fa-bell"></i> สรุปแจ้งเตือนนัดหมาย', `<div style="color:#ef4444;">เกิดข้อผิดพลาด: ${err.message}</div>`);
+    }
+  };
+
+  window.addEventListener('online', function () {
+    renderOfflineQueueBanner();
+    syncOfflineTrackingQueue();
+  });
+  window.addEventListener('offline', renderOfflineQueueBanner);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+      applySavedAppearance();
+      injectTopBarControls();
+      renderOfflineQueueBanner();
+    });
+  } else {
+    applySavedAppearance();
+    injectTopBarControls();
+    renderOfflineQueueBanner();
+  }
+})();
+</script>
+</body>
+</html>
