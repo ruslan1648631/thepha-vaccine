@@ -1861,3 +1861,558 @@ window.exportDtpBySchoolExcel = async function() {
 
 ;
 
+
+    // ============================================================
+    // ระบบส่งตารางสรุปผลการติดตามวัคซีนคอตีบไอกรนเข้า TELEGRAM (รูปแบบตารางใหม่)
+    // เป้าหมาย / ผลงาน แยกรายเข็ม (DTP1-DTP5) และ Zero Dose แยกตามสถานพยาบาล
+    // หมายเหตุ: การส่งอัตโนมัติทุกวัน 09:00 น. ทำงานผ่าน GitHub Actions (daily_dtp_telegram_alert.yml) เท่านั้น
+    // ============================================================
+    const DTP_TG_BOT_TOKEN = '8758808567:AAFoP_pRaWcZkWILgPTlHFYXwpwZP2OW1B4';
+    const DTP_TG_CHAT_ID = '-5333140982';
+
+    function buildDtpTelegramTableData(childrenList) {
+        const makeRow = (code, name) => ({
+            code: code,
+            name: name,
+            total: 0,
+            targetEval: 0,
+            complete: 0,
+            missed: 0,
+            refused: 0,
+            notDue: 0,
+            zeroDose: 0,
+            doses: {
+                dtp1: { t: 0, a: 0 },
+                dtp2: { t: 0, a: 0 },
+                dtp3: { t: 0, a: 0 },
+                dtp4: { t: 0, a: 0 },
+                dtp5: { t: 0, a: 0 }
+            }
+        });
+
+        const facMap = new Map();
+        const facDefs = (typeof HEALTH_FACILITIES !== 'undefined' && HEALTH_FACILITIES) ? HEALTH_FACILITIES : {};
+        Object.keys(facDefs).forEach(code => {
+            if (code === '00860' || code === '11390') return;
+            facMap.set(code, makeRow(code, facDefs[code]));
+        });
+        const grand = makeRow('TOTAL', 'รวมทั้งหมด');
+
+        (childrenList || []).forEach(c => {
+            const fCode = String(c.hcode || '').trim().padStart(5, '0');
+            if (!fCode || fCode === '00860' || fCode === '11390' || !facMap.has(fCode)) return;
+            const fac = facMap.get(fCode);
+
+            const d1Due = !!(c.dtp1 && c.dtp1.isDue);
+            const d2Due = !!(c.dtp2 && c.dtp2.isDue);
+            const d3Due = !!(c.dtp3 && c.dtp3.isDue);
+            const d4Due = !!(c.dtp4 && c.dtp4.isDue);
+            const d5Due = !!(c.dtp5 && c.dtp5.isDue);
+            const g1 = !!(c.dtp1 && c.dtp1.given);
+            const g2 = !!(c.dtp2 && c.dtp2.given);
+            const g3 = !!(c.dtp3 && c.dtp3.given);
+            const g4 = !!(c.dtp4 && c.dtp4.given);
+            const g5 = !!(c.dtp5 && c.dtp5.given);
+            const isZero = (typeof isDtpZeroDose === 'function')
+                ? isDtpZeroDose(c)
+                : (d1Due && !g1 && !g2 && !g3 && !g4 && !g5);
+
+            [fac, grand].forEach(tgt => {
+                tgt.total++;
+                if (c.statusCode === 'not_due' || !d1Due) {
+                    tgt.notDue++;
+                } else {
+                    tgt.targetEval++;
+                    if (c.statusCode === 'refused') tgt.refused++;
+                    else if (c.statusCode === 'complete') tgt.complete++;
+                    else tgt.missed++;
+                    if (isZero) tgt.zeroDose++;
+                    tgt.doses.dtp1.t++; if (g1) tgt.doses.dtp1.a++;
+                }
+                if (d2Due) { tgt.doses.dtp2.t++; if (g2) tgt.doses.dtp2.a++; }
+                if (d3Due) { tgt.doses.dtp3.t++; if (g3) tgt.doses.dtp3.a++; }
+                if (d4Due) { tgt.doses.dtp4.t++; if (g4) tgt.doses.dtp4.a++; }
+                if (d5Due) { tgt.doses.dtp5.t++; if (g5) tgt.doses.dtp5.a++; }
+            });
+        });
+
+        const pct = (a, t) => t > 0 ? ((a / t) * 100).toFixed(1) : '0.0';
+        const facList = Array.from(facMap.values()).sort((a, b) => a.code.localeCompare(b.code));
+
+        const now = new Date();
+        const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        const thaiDateStr = now.getDate() + ' ' + thaiMonths[now.getMonth()] + ' ' + (now.getFullYear() + 543);
+        const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        const overallCoverage = pct(grand.complete, grand.targetEval);
+
+        const caption =
+            '🚨 <b>สรุปผลการติดตามวัคซีนคอตีบไอกรน (DTP Outbreak Response) อ.เทพา</b>\n' +
+            '🗓 ประจำวันที่ <b>' + thaiDateStr + '</b> เวลา ' + timeStr + ' น.\n' +
+            '📊 เป้าหมายทั้งหมด: <b>' + grand.total.toLocaleString() + '</b> คน | ครบเกณฑ์: <b>' + grand.complete.toLocaleString() + '/' + grand.targetEval.toLocaleString() + '</b> (<b>' + overallCoverage + '%</b>)\n' +
+            '⚠️ ขาดเร่งรัด: <b>' + grand.missed.toLocaleString() + '</b> คน | ปฏิเสธ: <b>' + grand.refused.toLocaleString() + '</b> คน | 🅾️ Zero Dose: <b>' + grand.zeroDose.toLocaleString() + '</b> คน';
+
+        return {
+            grand: grand,
+            facList: facList,
+            thaiDateStr: thaiDateStr,
+            timeStr: timeStr,
+            overallCoverage: overallCoverage,
+            caption: caption,
+            pct: pct
+        };
+    }
+
+    // สร้างภาพตารางสรุป DTP1-DTP5 + Zero Dose (รูปแบบเดียวกับรายงานประจำวัน 09:00 น.)
+    async function createDtpTableCanvasBlob(data) {
+        const { grand, facList, thaiDateStr, timeStr, pct } = data;
+        const pad = 20;
+        const cardW = 1400;
+        const width = cardW + pad * 2;
+        const headerH = 82;
+        const kpiAreaH = 98;
+        const thH1 = 36;
+        const thH2 = 26;
+        const rowH = 36;
+        const footerH = 42;
+        const tableRows = facList.length + 1;
+        const cardH = headerH + kpiAreaH + thH1 + thH2 + (tableRows * rowH) + footerH;
+        const height = cardH + pad * 2;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+
+        const fontFamily = 'Kanit, "Sarabun", sans-serif';
+        const drawRoundRect = (x, y, w, h, r) => {
+            ctx.beginPath();
+            if (ctx.roundRect) {
+                ctx.roundRect(x, y, w, h, r);
+            } else {
+                ctx.moveTo(x + r, y);
+                ctx.lineTo(x + w - r, y);
+                ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+                ctx.lineTo(x + w, y + h - r);
+                ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                ctx.lineTo(x + r, y + h);
+                ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+                ctx.lineTo(x, y + r);
+                ctx.quadraticCurveTo(x, y, x + r, y);
+                ctx.closePath();
+            }
+        };
+
+        // พื้นหลังรวม
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, width, height);
+
+        // Card หลัก
+        ctx.save();
+        drawRoundRect(pad, pad, cardW, cardH, 14);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.clip();
+
+        // 1. Header Gradient (#0F4C81 -> #0D9488)
+        const hGrad = ctx.createLinearGradient(pad, pad, pad + cardW, pad + headerH);
+        hGrad.addColorStop(0, '#0F4C81');
+        hGrad.addColorStop(1, '#0D9488');
+        ctx.fillStyle = hGrad;
+        ctx.fillRect(pad, pad, cardW, headerH);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left';
+        ctx.font = 'bold 21px ' + fontFamily;
+        ctx.fillText('สรุปผลการติดตามวัคซีนคอตีบไอกรน (DTP Outbreak Response) อำเภอเทพา', pad + 22, pad + 35);
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.font = '13.5px ' + fontFamily;
+        ctx.fillText('เป้าหมาย / ผลงาน แยกรายเข็ม (DTP1–DTP5) และ Zero Dose แยกตามสถานพยาบาล', pad + 22, pad + 60);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'right';
+        ctx.font = 'bold 13.5px ' + fontFamily;
+        ctx.fillText('ประจำวันที่ ' + thaiDateStr, pad + cardW - 22, pad + 35);
+        ctx.fillText('เวลา ' + timeStr + ' น.', pad + cardW - 22, pad + 56);
+
+        // 2. KPI Cards 6 กล่อง
+        const kpiY0 = pad + headerH;
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(pad, kpiY0, cardW, kpiAreaH);
+
+        const kpiItems = [
+            { lbl: 'เป้าหมายทั้งหมด', val: grand.total.toLocaleString() + ' คน', accent: '#0284c7', bg: '#ffffff', lblCol: '#64748b', valCol: '#0f172a' },
+            { lbl: 'Zero Dose (0 เข็ม)', val: grand.zeroDose.toLocaleString() + ' คน', accent: '#dc2626', bg: '#fef2f2', lblCol: '#991b1b', valCol: '#991b1b' },
+            { lbl: 'ขาดวัคซีน (เร่งรัด)', val: grand.missed.toLocaleString() + ' คน', accent: '#ef4444', bg: '#ffffff', lblCol: '#64748b', valCol: '#dc2626' },
+            { lbl: 'ครบตามเกณฑ์อายุ', val: grand.complete.toLocaleString() + ' คน', accent: '#10b981', bg: '#ffffff', lblCol: '#64748b', valCol: '#047857' },
+            { lbl: 'ปฏิเสธวัคซีน', val: grand.refused.toLocaleString() + ' คน', accent: '#f59e0b', bg: '#ffffff', lblCol: '#64748b', valCol: '#b45309' },
+            { lbl: 'ความครอบคลุมรวม', val: pct(grand.complete, grand.targetEval) + '%', accent: '#6366f1', bg: '#ffffff', lblCol: '#64748b', valCol: '#4338ca' }
+        ];
+        const kpiGap = 10;
+        const kpiW = (cardW - 40 - kpiGap * 5) / 6;
+        const kpiH = 70;
+        const kpiTop = kpiY0 + 14;
+        kpiItems.forEach((k, idx) => {
+            const x = pad + 20 + idx * (kpiW + kpiGap);
+            drawRoundRect(x, kpiTop, kpiW, kpiH, 10);
+            ctx.fillStyle = k.bg;
+            ctx.fill();
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.fillStyle = k.accent;
+            ctx.fillRect(x, kpiTop + 4, 4, kpiH - 8);
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = k.lblCol;
+            ctx.font = '600 12px ' + fontFamily;
+            ctx.fillText(k.lbl, x + 14, kpiTop + 25);
+
+            ctx.fillStyle = k.valCol;
+            ctx.font = 'bold 21px ' + fontFamily;
+            ctx.fillText(k.val, x + 14, kpiTop + 54);
+        });
+
+        // 3. โครงสร้างคอลัมน์ตาราง (รวมกว้าง 1400px)
+        const cols = [
+            { x: 0, w: 205 },
+            { x: 205, w: 72 },
+            { x: 277, w: 63 },
+            { x: 340, w: 50 }, { x: 390, w: 50 }, { x: 440, w: 74 },
+            { x: 514, w: 50 }, { x: 564, w: 50 }, { x: 614, w: 74 },
+            { x: 688, w: 50 }, { x: 738, w: 50 }, { x: 788, w: 74 },
+            { x: 862, w: 50 }, { x: 912, w: 50 }, { x: 962, w: 74 },
+            { x: 1036, w: 50 }, { x: 1086, w: 50 }, { x: 1136, w: 74 },
+            { x: 1210, w: 102 },
+            { x: 1312, w: 88 }
+        ];
+
+        const thY1 = kpiY0 + kpiAreaH;
+        const thY2 = thY1 + thH1;
+
+        ctx.fillStyle = '#0F4C81';
+        ctx.fillRect(pad, thY1, cardW, thH1 + thH2);
+
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(pad + cols[2].x, thY1, cols[2].w, thH1 + thH2);
+
+        const doseGroups = [
+            { label: 'DTP1 (2ด.)', startCol: 3, bg: '#fef2f2', fg: '#b91c1c' },
+            { label: 'DTP2 (4ด.)', startCol: 6, bg: '#fff7ed', fg: '#c2410c' },
+            { label: 'DTP3 (6ด.)', startCol: 9, bg: '#fefce8', fg: '#a16207' },
+            { label: 'DTP4 (18ด.)', startCol: 12, bg: '#faf5ff', fg: '#6d28d9' },
+            { label: 'DTP5 (4ปี)', startCol: 15, bg: '#f0f9ff', fg: '#0369a1' }
+        ];
+        doseGroups.forEach(dg => {
+            const gx = pad + cols[dg.startCol].x;
+            const gw = cols[dg.startCol].w + cols[dg.startCol + 1].w + cols[dg.startCol + 2].w;
+            ctx.fillStyle = dg.bg;
+            ctx.fillRect(gx, thY1, gw, thH1);
+            ctx.fillStyle = dg.fg;
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 13px ' + fontFamily;
+            ctx.fillText(dg.label, gx + gw / 2, thY1 + 23);
+
+            ctx.fillStyle = '#1e3a5f';
+            ctx.fillRect(gx, thY2, gw, thH2);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '600 11.5px ' + fontFamily;
+            ['เป้า', 'ได้', '%'].forEach((subLbl, si) => {
+                const c = cols[dg.startCol + si];
+                ctx.fillText(subLbl, pad + c.x + c.w / 2, thY2 + 17);
+            });
+        });
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 12.5px ' + fontFamily;
+        ctx.textAlign = 'left';
+        ctx.fillText('สถานพยาบาล', pad + 14, thY1 + 36);
+        ctx.textAlign = 'center';
+        ctx.fillText('เป้าหมาย', pad + cols[1].x + cols[1].w / 2, thY1 + 27);
+        ctx.fillText('ทั้งหมด', pad + cols[1].x + cols[1].w / 2, thY1 + 45);
+        ctx.fillText('Zero', pad + cols[2].x + cols[2].w / 2, thY1 + 27);
+        ctx.fillText('Dose', pad + cols[2].x + cols[2].w / 2, thY1 + 45);
+        ctx.fillText('ครบเกณฑ์', pad + cols[18].x + cols[18].w / 2, thY1 + 27);
+        ctx.fillText('(ได้/เป้า)', pad + cols[18].x + cols[18].w / 2, thY1 + 45);
+        ctx.fillText('รวม (%)', pad + cols[19].x + cols[19].w / 2, thY1 + 36);
+
+        const drawBadge = (cx, cy, pctStr, isBig) => {
+            const n = Number(pctStr);
+            const bg = n >= 90 ? '#dcfce7' : (n >= 80 ? '#fef3c7' : '#fee2e2');
+            const fg = n >= 90 ? '#15803d' : (n >= 80 ? '#b45309' : '#b91c1c');
+            const bw = isBig ? 64 : 56;
+            const bh = isBig ? 24 : 21;
+            drawRoundRect(cx - bw / 2, cy - bh / 2, bw, bh, 6);
+            ctx.fillStyle = bg;
+            ctx.fill();
+            ctx.fillStyle = fg;
+            ctx.textAlign = 'center';
+            ctx.font = (isBig ? 'bold 12.5px ' : 'bold 11.5px ') + fontFamily;
+            ctx.fillText(pctStr + '%', cx, cy + 4.5);
+        };
+
+        const allRows = facList.concat([grand]);
+        let ry = thY2 + thH2;
+        allRows.forEach((r, idx) => {
+            const isTotal = idx === allRows.length - 1;
+            ctx.fillStyle = isTotal ? '#f1f5f9' : (idx % 2 === 0 ? '#ffffff' : '#fafcff');
+            ctx.fillRect(pad, ry, cardW, rowH);
+
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(pad, ry);
+            ctx.lineTo(pad + cardW, ry);
+            ctx.stroke();
+
+            const midY = ry + rowH / 2;
+            const textY = ry + 23;
+            const fw = isTotal ? 'bold ' : '500 ';
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#0f172a';
+            ctx.font = fw + '12.5px ' + fontFamily;
+            ctx.fillText(isTotal ? 'รวมทั้งหมด' : (r.code + ' : ' + r.name), pad + 14, textY);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(r.total.toLocaleString(), pad + cols[1].x + cols[1].w - 10, textY);
+
+            ctx.fillStyle = r.zeroDose > 0 ? '#991b1b' : '#64748b';
+            ctx.font = 'bold 12.5px ' + fontFamily;
+            ctx.fillText(r.zeroDose.toLocaleString(), pad + cols[2].x + cols[2].w - 10, textY);
+
+            ['dtp1', 'dtp2', 'dtp3', 'dtp4', 'dtp5'].forEach((dk, di) => {
+                const baseCol = 3 + di * 3;
+                const d = r.doses[dk];
+                const dp = pct(d.a, d.t);
+
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.beginPath();
+                ctx.moveTo(pad + cols[baseCol].x, ry);
+                ctx.lineTo(pad + cols[baseCol].x, ry + rowH);
+                ctx.stroke();
+
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#64748b';
+                ctx.font = (isTotal ? 'bold ' : '400 ') + '12px ' + fontFamily;
+                ctx.fillText(d.t.toLocaleString(), pad + cols[baseCol].x + cols[baseCol].w - 8, textY);
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 12px ' + fontFamily;
+                ctx.fillText(d.a.toLocaleString(), pad + cols[baseCol + 1].x + cols[baseCol + 1].w - 8, textY);
+
+                if (d.t > 0) {
+                    drawBadge(pad + cols[baseCol + 2].x + cols[baseCol + 2].w / 2, midY, dp, false);
+                } else {
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '12px ' + fontFamily;
+                    ctx.fillText('-', pad + cols[baseCol + 2].x + cols[baseCol + 2].w / 2, textY);
+                }
+            });
+
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.moveTo(pad + cols[18].x, ry);
+            ctx.lineTo(pad + cols[18].x, ry + rowH);
+            ctx.stroke();
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#0f172a';
+            ctx.font = fw + '12.5px ' + fontFamily;
+            ctx.fillText(r.complete.toLocaleString() + '/' + r.targetEval.toLocaleString(), pad + cols[18].x + cols[18].w - 10, textY);
+
+            drawBadge(pad + cols[19].x + cols[19].w / 2, midY, pct(r.complete, r.targetEval), true);
+            ry += rowH;
+        });
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(pad, ry, cardW, footerH);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.moveTo(pad, ry);
+        ctx.lineTo(pad + cardW, ry);
+        ctx.stroke();
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '12px ' + fontFamily;
+        ctx.textAlign = 'left';
+        ctx.fillText('ระบบติดตามวัคซีนเด็ก 0–5 ปี (VCC Thepha) • เกณฑ์เป้าหมาย ≥ 90% (เขียว) | 80–89.9% (เหลือง) | < 80% (แดง)', pad + 20, ry + 26);
+        ctx.textAlign = 'right';
+        ctx.fillText('ข้อมูลตรงจากฐานข้อมูลกลาง', pad + cardW - 20, ry + 26);
+
+        ctx.restore();
+
+        return new Promise(resolve => {
+            canvas.toBlob(blob => resolve(blob), 'image/png');
+        });
+    }
+
+    // ส่งภาพตารางสรุปผลการติดตามวัคซีนคอตีบไอกรน (DTP1-DTP5 + Zero Dose) เข้า Telegram ด้วยตนเอง (ระดับอำเภอ)
+    async function sendDtpOutbreakToTelegram(isAuto = false) {
+        if (isAuto) return { success: false, message: 'Auto send disabled on client' };
+        showLoading('กำลังเตรียมข้อมูลภาพตารางสรุปวัคซีนคอตีบไอกรนทั้งอำเภอ...');
+        try {
+            const res = await callGAS('getDtpOutbreakReport', [{
+                hcode: 'ทั้งหมด',
+                type: 'in_area',
+                userRole: 'admin_ampur',
+                userHcode: ''
+            }]);
+            const children = (res && res.success && Array.isArray(res.children)) ? res.children : [];
+            if (children.length === 0) {
+                hideLoading();
+                Swal.fire('ไม่พบข้อมูล', 'ไม่พบรายชื่อเด็กในรายงานวัคซีนคอตีบไอกรน', 'info');
+                return { success: false, message: 'ไม่มีข้อมูลเด็ก' };
+            }
+
+            const summaryData = buildDtpTelegramTableData(children);
+            const g = summaryData.grand;
+
+            // รอฟอนต์พร้อมและสร้างภาพตารางตัวอย่างให้ตรวจสอบก่อนกดส่งจริง
+            try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (fe) {}
+            let photoBlob = null;
+            let previewUrl = '';
+            try {
+                photoBlob = await createDtpTableCanvasBlob(summaryData);
+                if (photoBlob) previewUrl = URL.createObjectURL(photoBlob);
+            } catch (blobErr) {
+                console.warn('DTP table canvas error:', blobErr);
+            }
+            hideLoading();
+
+            const confirmRes = await Swal.fire({
+                title: '<div style="display:flex; align-items:center; justify-content:center; gap:8px; font-size:17px; color:#0F4C81; font-weight:700;"><i class="fab fa-telegram-plane"></i> สรุปผลการติดตามวัคซีนคอตีบไอกรน (DTP1–DTP5 + Zero Dose แยกสถานพยาบาล)</div>',
+                html: `
+                    <div style="text-align:left; font-family:'Kanit',sans-serif; font-size:13px; line-height:1.55; color:#334155;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:8px; margin-bottom:10px;">
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid #0284c7; border-radius:8px; padding:8px 10px;">
+                                <div style="font-size:11px; color:#64748b;">เป้าหมายทั้งหมด</div>
+                                <div style="font-size:16px; font-weight:700; color:#0f172a;">${g.total.toLocaleString()} คน</div>
+                            </div>
+                            <div style="background:#fef2f2; border:1px solid #fecaca; border-left:4px solid #dc2626; border-radius:8px; padding:8px 10px;">
+                                <div style="font-size:11px; color:#991b1b;">Zero Dose (0 เข็ม)</div>
+                                <div style="font-size:16px; font-weight:700; color:#991b1b;">${g.zeroDose.toLocaleString()} คน</div>
+                            </div>
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid #ef4444; border-radius:8px; padding:8px 10px;">
+                                <div style="font-size:11px; color:#64748b;">ขาดวัคซีน (เร่งรัด)</div>
+                                <div style="font-size:16px; font-weight:700; color:#dc2626;">${g.missed.toLocaleString()} คน</div>
+                            </div>
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid #10b981; border-radius:8px; padding:8px 10px;">
+                                <div style="font-size:11px; color:#64748b;">ครบตามเกณฑ์อายุ</div>
+                                <div style="font-size:16px; font-weight:700; color:#047857;">${g.complete.toLocaleString()}/${g.targetEval.toLocaleString()}</div>
+                            </div>
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid #f59e0b; border-radius:8px; padding:8px 10px;">
+                                <div style="font-size:11px; color:#64748b;">ปฏิเสธวัคซีน</div>
+                                <div style="font-size:16px; font-weight:700; color:#b45309;">${g.refused.toLocaleString()} คน</div>
+                            </div>
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid #6366f1; border-radius:8px; padding:8px 10px;">
+                                <div style="font-size:11px; color:#64748b;">ความครอบคลุมรวม</div>
+                                <div style="font-size:16px; font-weight:700; color:#4338ca;">${summaryData.overallCoverage}%</div>
+                            </div>
+                        </div>
+                        ${previewUrl ? `
+                        <div style="border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; background:#f8fafc; max-height:430px; overflow-y:auto; margin-bottom:8px;">
+                            <img src="${previewUrl}" alt="สรุปผลการติดตามวัคซีนคอตีบไอกรน (DTP1–DTP5 + Zero Dose แยกสถานพยาบาล)" style="width:100%; height:auto; display:block;">
+                        </div>
+                        ` : ''}
+                        <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; padding:8px 12px; font-size:12px; color:#065f46; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                            <span><i class="fas fa-table" style="color:#0D9488;"></i> ตัวอย่างภาพที่จะส่งเข้ากลุ่ม Telegram ประจำวันที่ <b>${summaryData.thaiDateStr}</b> เวลา <b>${summaryData.timeStr} น.</b></span>
+                            <span>หน่วยบริการ: <b>${summaryData.facList.length} แห่ง</b></span>
+                        </div>
+                    </div>
+                `,
+                width: 'min(960px, 95vw)',
+                showCancelButton: true,
+                confirmButtonText: '<i class="fab fa-telegram-plane"></i> ยืนยันส่ง Telegram ทันที',
+                cancelButtonText: 'ยกเลิก',
+                confirmButtonColor: '#0D9488',
+                cancelButtonColor: '#94a3b8'
+            });
+
+            if (previewUrl) {
+                try { URL.revokeObjectURL(previewUrl); } catch (re) {}
+            }
+
+            if (!confirmRes.isConfirmed) return { cancelled: true };
+
+            showLoading('กำลังส่งภาพตารางสรุปเข้า Telegram...');
+
+            let photoOk = false;
+            let msgOk = false;
+            let lastErrDesc = '';
+
+            if (photoBlob) {
+                try {
+                    const formData = new FormData();
+                    formData.append('chat_id', DTP_TG_CHAT_ID);
+                    formData.append('photo', photoBlob, 'dtp_summary_thepha_' + Date.now() + '.png');
+                    formData.append('caption', summaryData.caption);
+                    formData.append('parse_mode', 'HTML');
+
+                    const photoRes = await fetch('https://api.telegram.org/bot' + DTP_TG_BOT_TOKEN + '/sendPhoto', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const photoJson = await photoRes.json();
+                    photoOk = !!(photoJson && photoJson.ok);
+                    if (!photoOk) lastErrDesc = (photoJson && photoJson.description) || '';
+                } catch (pe) {
+                    console.warn('Telegram sendPhoto network error:', pe);
+                    lastErrDesc = pe.message;
+                }
+            }
+
+            if (!photoOk) {
+                const textRes = await fetch('https://api.telegram.org/bot' + DTP_TG_BOT_TOKEN + '/sendMessage', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: DTP_TG_CHAT_ID,
+                        text: summaryData.caption,
+                        parse_mode: 'HTML'
+                    })
+                });
+                const textJson = await textRes.json();
+                msgOk = !!(textJson && textJson.ok);
+                if (!msgOk) lastErrDesc = (textJson && textJson.description) || lastErrDesc;
+            }
+
+            hideLoading();
+
+            if (photoOk || msgOk) {
+                if (typeof logActivity === 'function') {
+                    logActivity('TELEGRAM', 'notify', 'ส่งภาพตารางสรุปผลการติดตามวัคซีนคอตีบไอกรน (DTP1-DTP5 + Zero Dose) เข้า Telegram');
+                }
+                Swal.fire({
+                    icon: 'success',
+                    title: 'ส่ง Telegram สำเร็จ!',
+                    text: 'ส่งภาพตารางสรุปผลการติดตามวัคซีนคอตีบไอกรนประจำวันที่ ' + summaryData.thaiDateStr + ' เรียบร้อยแล้ว',
+                    timer: 3000,
+                    confirmButtonColor: '#0D9488'
+                });
+                return { success: true, photoOk: photoOk, msgOk: msgOk };
+            } else {
+                Swal.fire('ส่งไม่สำเร็จ', lastErrDesc || 'ไม่สามารถส่งรายงานเข้า Telegram ได้', 'error');
+                return { success: false, error: lastErrDesc };
+            }
+        } catch (err) {
+            hideLoading();
+            console.error('sendDtpOutbreakToTelegram error:', err);
+            Swal.fire('ส่งไม่สำเร็จ', 'เกิดข้อผิดพลาดในการเชื่อมต่อ Telegram: ' + err.message, 'error');
+            return { success: false, error: err.message };
+        }
+    }
+    window.sendDtpOutbreakToTelegram = sendDtpOutbreakToTelegram;
+
+    // ยกเลิกการส่งอัตโนมัติจากฝั่งเบราว์เซอร์ถาวร (ให้แจ้งเตือนรายวันทำงานจาก GitHub Actions: daily_dtp_telegram_alert.yml เพียงช่องทางเดียว)
+    function checkDailyDtpTelegramAlertAuto() {
+        return;
+    }
+    window.checkDailyDtpTelegramAlertAuto = checkDailyDtpTelegramAlertAuto;
+
