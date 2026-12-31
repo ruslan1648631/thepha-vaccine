@@ -10,7 +10,10 @@ const { execFileSync } = require('child_process');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://ioaclozxoinkbrnbtley.supabase.co';
 const SUPABASE_KEY = process.env.SUPABASE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlvYWNsb3p4b2lua2JybmJ0bGV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDk4NTUsImV4cCI6MjEwODEyNTg1NX0.xY3PVsmdqX2H3M2wvVsbAYgEoHVwuhFwy3Vagx76naM';
-const TG_BOT_TOKEN = process.env.TG_BOT_TOKEN || '8758808567:AAFoP_pRaWcZkWILgPTlHFYXwpwZP2OW1B4';
+const TG_BOT_TOKEN = process.env.TG_BOT_TOKEN || '';
+if (!TG_BOT_TOKEN) {
+  throw new Error('Missing TG_BOT_TOKEN environment variable (set in GitHub Secrets: DTP_TG_BOT_TOKEN)');
+}
 const TG_CHAT_ID = process.env.TG_CHAT_ID || '-5333140982';
 
 const HEALTH_FACILITIES = {
