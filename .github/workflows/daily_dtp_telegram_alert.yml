@@ -1,0 +1,32 @@
+name: Daily DTP Outbreak Telegram Alert (09:00 AM)
+
+on:
+  # ตั้งเวลาทำงานผ่าน Supabase pg_cron (09:00 น. ทุกวัน) เพื่อความตรงเวลาสูงสุด
+  # (ปิด schedule บน GitHub เพื่อป้องกันการส่งซ้ำรอบดึก)
+  workflow_dispatch:
+
+jobs:
+  send-dtp-telegram:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Thai Fonts for Table Image Rendering
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-tlwg fonts-noto-color-emoji
+
+      - name: Run Daily DTP Telegram Table Report
+        env:
+          SUPABASE_URL: "https://ioaclozxoinkbrnbtley.supabase.co"
+          SUPABASE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlvYWNsb3p4b2lua2JybmJ0bGV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDk4NTUsImV4cCI6MjEwODEyNTg1NX0.xY3PVsmdqX2H3M2wvVsbAYgEoHVwuhFwy3Vagx76naM"
+          TG_BOT_TOKEN: ${{ secrets.DTP_TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.DTP_TG_CHAT_ID }}
+        run: node scripts/daily_dtp_telegram_alert.js
