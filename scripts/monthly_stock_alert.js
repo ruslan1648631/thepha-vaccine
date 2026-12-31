@@ -3,26 +3,36 @@
 // ทำงานผ่าน GitHub Actions ทุกวันที่ 20 ของทุกเดือน เวลา 08:00 น.
 // ============================================================
 
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 async function run() {
   const supabaseUrl = process.env.SUPABASE_URL || "https://ioaclozxoinkbrnbtley.supabase.co";
   const supabaseKey = process.env.SUPABASE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlvYWNsb3p4b2lua2JybmJ0bGV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDk4NTUsImV4cCI6MjEwODEyNTg1NX0.xY3PVsmdqX2H3M2wvVsbAYgEoHVwuhFwy3Vagx76naM";
-  const botToken = process.env.BOT_TOKEN || "8758808567:AAFoP_pRaWcZkWILgPTlHFYXwpwZP2OW1B4";
+  const botToken = process.env.BOT_TOKEN || "";
+  if (!botToken) {
+    throw new Error("Missing BOT_TOKEN environment variable (set in GitHub Secrets: DTP_TG_BOT_TOKEN)");
+  }
   const chatId = process.env.CHAT_ID || "-5333140982";
 
   const facMap = {
-    "00860": "สสอ.เทพา",
-    "11390": "รพ.เทพา",
-    "09491": "รพ.สต.เกาะสะบ้า",
-    "09492": "รพ.สต.ปากบาง",
-    "09493": "รพ.สต.สะกอม",
-    "09494": "รพ.สต.บ้านพระพุทธ",
-    "09495": "รพ.สต.ลำไพล",
+    "09491": "รพ.สต.ตูหยง",
+    "09492": "รพ.สต.ตาแปด",
+    "09493": "รพ.สต.เกาะสะบ้า",
+    "09494": "รพ.สต.ลำไพล",
+    "09495": "รพ.สต.ท่าไทร",
     "09496": "รพ.สต.ท่าม่วง",
-    "09497": "รพ.สต.บ้านกระอาน",
-    "09498": "รพ.สต.บ้านควนหรัน",
-    "09499": "รพ.สต.บ้านกะโผะ",
-    "09500": "รพ.สต.บ้านตาแปด",
-    "11915": "รพ.สต.ทุ่งโดน"
+    "09497": "รพ.สต.พรุชิง",
+    "09498": "รพ.สต.วังใหญ่",
+    "09499": "รพ.สต.สะกอม",
+    "09500": "รพ.สต.ท่าแมงลัก",
+    "11915": "รพ.สต.ทุ่งโดน",
+     "15107": "PCU2",
+     "15109": "PCU1"
   };
 
   function getFacName(code) {
@@ -143,16 +153,16 @@ async function run() {
         } else {
           tag = `🟡 เหลือ ${it.diffDays} วัน`;
         }
-        msg += `  • <b>${it.name}</b> | Lot: <code>${it.lot}</code>\n` +
+        msg += `  • <b>${escapeHtml(it.name)}</b> | Lot: <code>${escapeHtml(it.lot)}</code>\n` +
                `    - หมดอายุ: ${it.expThai} (${tag})\n` +
-               `    - คงเหลือ: <b>${it.vials.toLocaleString()}</b> ขวด (${it.doses.toLocaleString()} โดส) | VVM: ${it.vvm}\n`;
+               `    - คงเหลือ: <b>${it.vials.toLocaleString()}</b> ขวด (${it.doses.toLocaleString()} โดส) | VVM: ${escapeHtml(it.vvm)}\n`;
       });
       msg += `\n`;
     });
 
     msg += `━━━━━━━━━━━━━━━━━━━\n` +
            `📊 <b>สรุปภาพรวมทั้งอำเภอ:</b>\n` +
-           `• วัคซีนใกล้หมดอายุ (&le; 90 วัน): <b>${totalLots}</b> Lot (${totalVials.toLocaleString()} ขวด / ${totalDoses.toLocaleString()} โดส)\n` +
+           `• วัคซีนใกล้หมดอายุ (&lt;= 90 วัน): <b>${totalLots}</b> Lot (${totalVials.toLocaleString()} ขวด / ${totalDoses.toLocaleString()} โดส)\n` +
            (expiredCount > 0 ? `• 🔴 มีวัคซีนหมดอายุแล้ว: <b>${expiredCount}</b> Lot (โปรดระงับการใช้)\n` : "") +
            `• คำแนะนำ: เร่งบริหารจัดการวัคซีนตามหลัก First Expire, First Out (FEFO) หรือกระจายให้หน่วยบริการที่มีอัตราการใช้วัคซีนสูง\n\n` +
            `🔗 ตรวจสอบคลังวัคซีน: https://ruslan1648631.github.io/vccthepha/`;
