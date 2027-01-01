@@ -360,6 +360,44 @@ function renderPublicStats(summary, ageGroups) {
             </div>
         </div>
     `).join('');
+
+    // อัปเดตการ์ดสรุปแดชบอร์ดหน้าแรกบนมือถือ (Compact 2x2 KPI Grid)
+    const mobGrid = document.getElementById('publicMobileKpiGrid');
+    const mobBadge = document.getElementById('publicMobileKpiBadge');
+    const covPct = totalChild > 0 ? ((goodChild / totalChild) * 100).toFixed(1) : '0.0';
+    if (mobBadge) mobBadge.textContent = `ครอบคลุม ${covPct}%`;
+    if (mobGrid) {
+        mobGrid.innerHTML = `
+            <div class="mobile-kpi-card teal" onclick="document.getElementById('publicFacilitiesChartWrap')?.scrollIntoView({behavior:'smooth'})">
+                <div class="mobile-kpi-icon"><i class="fas fa-child"></i></div>
+                <div class="mobile-kpi-info">
+                    <div class="mobile-kpi-label">เด็ก 0-5 ปีทั้งหมด</div>
+                    <div class="mobile-kpi-val">${totalChild.toLocaleString()} <span style="font-size:11px; font-weight:500; color:#64748b;">คน</span></div>
+                </div>
+            </div>
+            <div class="mobile-kpi-card green" onclick="document.getElementById('publicFacilitiesChartWrap')?.scrollIntoView({behavior:'smooth'})">
+                <div class="mobile-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="mobile-kpi-info">
+                    <div class="mobile-kpi-label">ครบตามเกณฑ์</div>
+                    <div class="mobile-kpi-val">${goodChild.toLocaleString()} <span class="mobile-kpi-sub">(${covPct}%)</span></div>
+                </div>
+            </div>
+            <div class="mobile-kpi-card amber" onclick="mobilePublicQuickAction('appointments')">
+                <div class="mobile-kpi-icon"><i class="fas fa-calendar-alt"></i></div>
+                <div class="mobile-kpi-info">
+                    <div class="mobile-kpi-label">${esc(summary.apptMonthLabel || 'นัดหมายเดือนนี้')}</div>
+                    <div class="mobile-kpi-val">${apptCount.toLocaleString()} <span style="font-size:11px; font-weight:500; color:#64748b;">นัด</span></div>
+                </div>
+            </div>
+            <div class="mobile-kpi-card rose" onclick="document.getElementById('publicDtpSummaryWrap')?.scrollIntoView({behavior:'smooth'})">
+                <div class="mobile-kpi-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                <div class="mobile-kpi-info">
+                    <div class="mobile-kpi-label">ขาดนัดปัจจุบัน</div>
+                    <div class="mobile-kpi-val" style="color:#dc2626;">${missCount.toLocaleString()} <span style="font-size:11px; font-weight:500; color:#64748b;">คน</span></div>
+                </div>
+            </div>
+        `;
+    }
 }
 function renderPublicTrendChart(trend) {
     const ctx = document.getElementById('publicTrendChart');
@@ -495,10 +533,152 @@ function renderPublicAgeChart(dist) {
     });
 }
 
+// Helper: วาดกราฟแท่งแนวตั้งความครอบคลุมวัคซีน (พร้อมเส้นเกณฑ์ 90% และตัวเลขบนยอดแท่ง)
+function renderPublicCoverageBarChart(canvasId, wrapId, chartKey, items, emptyText) {
+    const canvas = document.getElementById(canvasId);
+    const wrap = document.getElementById(wrapId);
+    if (!canvas) return;
+
+    if (window[chartKey]) {
+        try { window[chartKey].destroy(); } catch (e) {}
+        window[chartKey] = null;
+    }
+
+    if (!items || items.length === 0) {
+        if (wrap) {
+            wrap.style.height = '120px';
+            wrap.innerHTML = `<div style="text-align:center; padding:40px; color:#94a3b8;">${esc(emptyText || 'ยังไม่มีข้อมูล')}</div>`;
+        }
+        return;
+    }
+
+    if (wrap) {
+        wrap.style.height = (items.length > 8 ? '390px' : '350px');
+    }
+
+    const labels = items.map(x => String(x.name || '').replace(/^รพ\.สต\./, 'รพ.สต.'));
+    const rates = items.map(x => Number(x.rate) || 0);
+    const bgColors = rates.map(r => r >= 90 ? '#10b981' : (r >= 80 ? '#f59e0b' : '#ef4444'));
+    const hoverColors = rates.map(r => r >= 90 ? '#059669' : (r >= 80 ? '#d97706' : '#dc2626'));
+
+    const refLineAndLabelsPlugin = {
+        id: 'pubBarExtras_' + canvasId,
+        afterDatasetsDraw(chart) {
+            const { ctx, chartArea, scales: { y } } = chart;
+            if (!chartArea || !y) return;
+
+            // 1. เส้นประแนวนอน เกณฑ์มาตรฐาน 90%
+            const y90 = y.getPixelForValue(90);
+            if (y90 >= chartArea.top && y90 <= chartArea.bottom) {
+                ctx.save();
+                ctx.strokeStyle = '#0F4C81';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([5, 4]);
+                ctx.beginPath();
+                ctx.moveTo(chartArea.left, y90);
+                ctx.lineTo(chartArea.right, y90);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = '#0F4C81';
+                ctx.font = '600 10.5px Kanit, sans-serif';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText('เกณฑ์ 90%', chartArea.right - 4, y90 - 3);
+                ctx.restore();
+            }
+
+            // 2. ตัวเลขร้อยละ และ (ครบ/เป้าหมาย) บนยอดแท่งกราฟ
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || !meta.data) return;
+            const showCounts = items.length <= 10 || chart.width >= 720;
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            meta.data.forEach((bar, idx) => {
+                const item = items[idx];
+                const done = item.onTime !== undefined ? item.onTime : (item.complete || 0);
+                ctx.fillStyle = item.rate >= 90 ? '#047857' : (item.rate >= 80 ? '#b45309' : '#b91c1c');
+                ctx.font = '700 11.5px Kanit, sans-serif';
+                ctx.fillText(`${item.rate}%`, bar.x, showCounts ? bar.y - 13 : bar.y - 4);
+                if (showCounts) {
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = '500 9.5px Kanit, sans-serif';
+                    ctx.fillText(`(${done}/${item.total || 0})`, bar.x, bar.y - 2);
+                }
+            });
+            ctx.restore();
+        }
+    };
+
+    window[chartKey] = new Chart(canvas, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'ความครอบคลุม (%)',
+                data: rates,
+                backgroundColor: bgColors,
+                hoverBackgroundColor: hoverColors,
+                borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 },
+                maxBarThickness: 42
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: {
+                padding: { top: 28, right: 10, left: 4, bottom: 4 }
+            },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#0f172a',
+                    titleFont: { family: 'Kanit', size: 13, weight: '600' },
+                    bodyFont: { family: 'Kanit', size: 12 },
+                    padding: 10,
+                    callbacks: {
+                        label: (ctx) => {
+                            const item = items[ctx.dataIndex];
+                            const done = item.onTime !== undefined ? item.onTime : (item.complete || 0);
+                            const st = item.rate >= 90 ? 'ผ่านเกณฑ์' : (item.rate >= 80 ? 'ต่ำกว่าเล็กน้อย' : 'ต้องเร่งรัด');
+                            return [
+                                ` ความครอบคลุม: ${item.rate}% (${st})`,
+                                ` ครบเกณฑ์: ${done.toLocaleString()} / เป้าหมาย: ${(item.total || 0).toLocaleString()} คน`
+                            ];
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: {
+                        font: { family: 'Kanit', size: 11.5, weight: '500' },
+                        color: '#1e293b',
+                        autoSkip: false,
+                        maxRotation: 40,
+                        minRotation: 0
+                    },
+                    grid: { display: false }
+                },
+                y: {
+                    min: 0,
+                    max: 100,
+                    ticks: {
+                        stepSize: 20,
+                        callback: (v) => v + '%',
+                        font: { family: 'Kanit', size: 11 },
+                        color: '#64748b'
+                    },
+                    grid: { color: '#f1f5f9' }
+                }
+            }
+        },
+        plugins: [refLineAndLabelsPlugin]
+    });
+}
+
 function renderPublicFacilitiesTable(facilities) {
-    const tbody = document.getElementById('publicFacilitiesBody');
     const countEl = document.getElementById('publicFacilityCount');
-    if (!tbody) return;
 
     // Health facility tracking
     const officialFacilities = {
@@ -541,7 +721,6 @@ function renderPublicFacilitiesTable(facilities) {
             return;
         }
 
-    // Health facility tracking
         let normCode = rawCode;
         if (/^\d+$/.test(normCode) && normCode.length < 5) {
             normCode = normCode.padStart(5, '0');
@@ -565,45 +744,13 @@ function renderPublicFacilitiesTable(facilities) {
 
     if (countEl) countEl.textContent = cleanFacilities.length + ' แห่ง';
 
-    if (cleanFacilities.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:40px; color:#94a3b8;">ยังไม่มีข้อมูล</td></tr>';
-        return;
-    }
-
-    tbody.innerHTML = cleanFacilities.map((f, i) => {
-        const cls = f.rate >= 90 ? 'excellent' : (f.rate >= 80 ? 'warning' : 'danger');
-        let statusIcon, statusText, statusClass;
-        if (f.rate >= 90) {
-            statusIcon = 'fa-check-circle';
-            statusText = 'ผ่านเกณฑ์';
-            statusClass = 'pass';
-        } else if (f.rate >= 80) {
-            statusIcon = 'fa-exclamation-circle';
-            statusText = 'ต่ำกว่าเล็กน้อย';
-            statusClass = 'warn';
-        } else {
-            statusIcon = 'fa-times-circle';
-            statusText = 'ต้องเร่งรัด';
-            statusClass = 'fail';
-        }
-
-        return `
-            <tr>
-                <td style="color:#94a3b8; font-size:12px; width:36px;">${i + 1}</td>
-                <td class="facility-name">${esc(f.name)}</td>
-                <td style="text-align:center; color:#64748b;">${f.total}</td>
-                <td style="text-align:center; font-weight:600;">${f.onTime !== undefined ? f.onTime : (f.complete || 0)}</td>
-                <td style="text-align:center;">
-                    <span class="public-rate-badge ${cls}">${f.rate}%</span>
-                </td>
-                <td style="text-align:center;">
-                    <span class="public-status ${statusClass}">
-                        <i class="fas ${statusIcon}"></i> ${statusText}
-                    </span>
-                </td>
-            </tr>
-        `;
-    }).join('');
+    renderPublicCoverageBarChart(
+        'publicFacilitiesChart',
+        'publicFacilitiesChartWrap',
+        '_publicFacilitiesChart',
+        cleanFacilities,
+        'ยังไม่มีข้อมูลสถานพยาบาล'
+    );
 }
 
 
@@ -668,51 +815,21 @@ async function checkSupabaseSessionOnLoad() {
 }
 
 /* ============================================================
- *  ✅ NEW: Render ตารางตำบล
+ *  ✅ Render กราฟแท่งความครอบคลุมรายตำบล
  *  ============================================================ */
 function renderPublicSubdistrictsTable(subdistricts) {
-    const tbody = document.getElementById('publicSubdistrictsBody');
     const countEl = document.getElementById('publicSubdistrictCount');
-    if (!tbody) return;
+    const list = (subdistricts || []).slice().sort((a, b) => (Number(b.rate) || 0) - (Number(a.rate) || 0) || (Number(b.total) || 0) - (Number(a.total) || 0));
 
-    if (countEl) countEl.textContent = subdistricts.length + ' ตำบล';
+    if (countEl) countEl.textContent = list.length + ' ตำบล';
 
-    if (!subdistricts || subdistricts.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:40px; color:#94a3b8;">ยังไม่มีข้อมูล</td></tr>';
-        return;
-    }
-
-    tbody.innerHTML = subdistricts.map((s, i) => {
-        const cls = s.rate >= 90 ? 'excellent' : (s.rate >= 80 ? 'warning' : 'danger');
-        let statusIcon, statusText, statusClass;
-        if (s.rate >= 90) {
-            statusIcon = 'fa-check-circle'; statusText = 'ผ่านเกณฑ์'; statusClass = 'pass';
-        } else if (s.rate >= 80) {
-            statusIcon = 'fa-exclamation-circle'; statusText = 'ต่ำกว่าเล็กน้อย'; statusClass = 'warn';
-        } else {
-            statusIcon = 'fa-times-circle'; statusText = 'ต้องเร่งรัด'; statusClass = 'fail';
-        }
-
-        return `
-            <tr>
-                <td style="color:#94a3b8; font-size:12px; width:36px;">${i + 1}</td>
-                <td class="facility-name">
-                    <i class="fas fa-map-marker-alt" style="color:#0284c7; margin-right:6px;"></i>
-                    ${esc(s.name)}
-                </td>
-                <td style="text-align:center; color:#64748b;">${s.total}</td>
-                <td style="text-align:center; font-weight:600;">${s.complete}</td>
-                <td style="text-align:center;">
-                    <span class="public-rate-badge ${cls}">${s.rate}%</span>
-                </td>
-                <td style="text-align:center;">
-                    <span class="public-status ${statusClass}">
-                        <i class="fas ${statusIcon}"></i> ${statusText}
-                    </span>
-                </td>
-            </tr>
-        `;
-    }).join('');
+    renderPublicCoverageBarChart(
+        'publicSubdistrictsChart',
+        'publicSubdistrictsChartWrap',
+        '_publicSubdistrictsChart',
+        list,
+        'ยังไม่มีข้อมูลตำบล'
+    );
 }
 
 
@@ -1974,53 +2091,62 @@ async function warmUpBackend() {
         renderBottomNav(items);
     }
 
-    function renderBottomNav(sidebarItems) {
-    const mobileItems = sidebarItems.filter(item => !item.sep);
-    
-    // Health facility tracking
-    // Health facility tracking
-    let bottomNavItems, moreItems = [];
-    
-    if (mobileItems.length <= 5) {
-        bottomNavItems = mobileItems;
-    } else {
-        bottomNavItems = mobileItems.slice(0, 4);
-        moreItems = mobileItems.slice(4);
+function mobilePublicQuickAction(targetPage) {
+    if (targetPage === 'report') {
+        const el = document.getElementById('publicFacilitiesChartWrap') || document.getElementById('publicStatsGrid');
+        if (el) { el.scrollIntoView({ behavior: 'smooth' }); return; }
     }
+    if (APP.currentUser && typeof navigateTo === 'function') {
+        document.getElementById('publicDashboard').classList.remove('active');
+        document.getElementById('appContainer').style.display = 'flex';
+        navigateTo(targetPage);
+    } else {
+        window._pendingMobilePage = targetPage;
+        showLoginModal();
+    }
+}
+window.mobilePublicQuickAction = mobilePublicQuickAction;
 
-    // สร้าง HTML ของ Bottom Nav
-    let navHtml = bottomNavItems.map(function(item) {
-        return '<div class="bottom-nav-item ' + (APP.currentPage === item.id ? 'active' : '') + 
-               '" data-page="' + item.id + '">' +
-               '<i class="' + item.icon + '"></i>' +
-               '<span>' + item.label.replace('รายชื่อ', '').replace('จัดการ', '').replace('ติดตาม', '').slice(0, 12) + '</span>' +
+function renderBottomNav(sidebarItems) {
+    const mobileItems = sidebarItems.filter(item => !item.sep);
+    const hasPage = (id) => mobileItems.some(i => i.id === id);
+
+    // 4-Tab Medical Teal Bottom Navigation ตามแบบตัวอย่าง: หน้าหลัก | ข้อมูล | แจ้งเตือน | ตั้งค่า
+    const dataTarget = hasPage('children') ? 'children' : (hasPage('studentVaccine') ? 'studentVaccine' : 'missing');
+    const alertTarget = hasPage('dtpReport') ? 'dtpReport' : 'missing';
+
+    const tabs = [
+        { id: 'dashboard', icon: 'fas fa-home', label: 'หน้าหลัก', activePages: ['dashboard'] },
+        { id: dataTarget, icon: 'fas fa-file-alt', label: 'ข้อมูล', activePages: ['children', 'studentVaccine', 'vaccineStock', 'pcvTarget', 'appointments', 'outOfAreaChildren'] },
+        { id: alertTarget, icon: 'fas fa-bell', label: 'แจ้งเตือน', activePages: ['dtpReport', 'missing', 'calendar'] }
+    ];
+
+    const usedOnTabs = new Set(['dashboard', dataTarget, alertTarget]);
+    const moreItems = mobileItems;
+
+    let navHtml = tabs.map(function(t) {
+        const isActive = t.activePages.includes(APP.currentPage);
+        return '<div class="bottom-nav-item ' + (isActive ? 'active' : '') + '" data-page="' + t.id + '">' +
+               '<i class="' + t.icon + '"></i>' +
+               '<span>' + t.label + '</span>' +
                '</div>';
     }).join('');
 
-
-    // ✅ เพิ่มปุ่ม "เพิ่มเติม" ถ้ามีเมนูเกิน
-    if (moreItems.length > 0) {
-        const isMoreActive = moreItems.some(item => item.id === APP.currentPage);
-        navHtml += '<div class="bottom-nav-item more-btn ' + (isMoreActive ? 'active' : '') + 
-                   '" id="bottomNavMoreBtn" data-more="true">' +
-                   '<i class="fas fa-ellipsis-h"></i>' +
-                   '<span>เพิ่มเติม</span>' +
-                   '</div>';
-    }
+    const isMoreActive = !tabs.some(t => t.activePages.includes(APP.currentPage));
+    navHtml += '<div class="bottom-nav-item more-btn ' + (isMoreActive ? 'active' : '') + '" id="bottomNavMoreBtn" data-more="true">' +
+               '<i class="fas fa-cog"></i>' +
+               '<span>ตั้งค่า</span>' +
+               '</div>';
 
     document.getElementById('bottomNav').innerHTML = navHtml;
 
-
-    // ✅ ผูก event ให้ปุ่มเมนูปกติ
     document.querySelectorAll('.bottom-nav-item[data-page]').forEach(function(el) {
         el.addEventListener('click', function() {
             const pg = this.getAttribute('data-page');
             if (pg && pg !== 'more') navigateTo(pg);
         });
-
     });
 
-    // ✅ ผูก event ให้ปุ่ม "เพิ่มเติม"
     const moreBtn = document.getElementById('bottomNavMoreBtn');
     if (moreBtn) {
         moreBtn.addEventListener('click', function() {
