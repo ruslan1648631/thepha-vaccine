@@ -13,7 +13,43 @@
     const thaiMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
     const dateStr = 'วันที่ ' + today.getDate() + ' ' + thaiMonths[today.getMonth()] + ' พ.ศ. ' + (today.getFullYear() + 543);
 
+    const facLabelMobile = (APP.currentUser && APP.currentUser.hcode && typeof getFacilityDisplayName === 'function')
+        ? getFacilityDisplayName(APP.currentUser.hcode)
+        : 'เครือข่ายสุขภาพ อ.เทพา';
+
     page.innerHTML = `
+        <!-- Mobile App Launcher (แสดงเฉพาะหน้าจอมือถือ <= 768px) -->
+        <div class="mobile-app-launcher" id="dashboardMobileLauncher">
+            <div class="mobile-hero-banner">
+                <div class="mobile-hero-topbar">
+                    <button class="mobile-hero-icon-btn" onclick="document.getElementById('sidebar')?.classList.toggle('show')" title="เมนูทั้งหมด">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <button class="mobile-hero-icon-btn" onclick="openPwaPushSettingsModal()" title="แจ้งเตือน">
+                        <i class="fas fa-bell"></i>
+                        <span class="notif-dot"></span>
+                    </button>
+                </div>
+                <div class="mobile-hero-emblem">
+                    <div class="mobile-hero-emblem-inner">
+                        <img src="icons/logo-vaccine.svg" alt="EPI 0-5 ปี" onerror="this.style.display='none'; this.parentElement.innerHTML='<i class=\\'fas fa-syringe\\' style=\\'font-size:34px; color:#fff;\\'></i>'">
+                    </div>
+                </div>
+                <h1 class="mobile-hero-title">EPI 0-5 ปี</h1>
+                <p class="mobile-hero-subtitle">${esc(facLabelMobile)}</p>
+            </div>
+            <div class="mobile-launcher-body">
+                <div class="mobile-verify-card" style="margin-top:0;" onclick="navigateTo('oss')">
+                    <div class="mobile-verify-icon"><i class="fas fa-shield-alt"></i></div>
+                    <div class="mobile-verify-text">
+                        <div class="mobile-verify-title">ตรวจสอบสิทธิ์และสถานะวัคซีน</div>
+                        <div class="mobile-verify-sub">ค้นหาประวัติและตรวจสอบสถานะวัคซีนข้ามเขต</div>
+                    </div>
+                    <i class="fas fa-chevron-right mobile-verify-chevron"></i>
+                </div>
+            </div>
+        </div>
+
         <div class="page-title"><i class="fas fa-chart-line"></i> ภาพรวมระบบ</div>
         <div style="text-align:right; margin-bottom:15px; color:#888; font-size:13px;">
             <i class="fas fa-calendar-day"></i> ${dateStr}
