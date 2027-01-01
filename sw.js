@@ -4,14 +4,15 @@
  * Cache Version: vcc-pwa-v1.6 (ซ่อน Telegram Token ผ่าน Edge Function + แยกโมดูล)
  */
 
-const CACHE_NAME = 'vcc-cache-v1.6';
+const CACHE_NAME = 'vcc-cache-v1.12';
 const STATIC_ASSETS = [
     './',
     './index.html',
-    './css/style.css?v=20261228',
+    './css/style.css?v=20270101e',
     './js/core-api.js?v=20261228c',
-    './js/auth-and-nav.js?v=20261228c',
-    './js/dashboard-and-admin.js?v=20261228c',
+    './js/auth-and-nav.js?v=20270101e',
+    './js/dashboard-and-admin.js?v=20270101f',
+    './icons/logo-vaccine.svg',
     './js/children-missing.js?v=20261228c',
     './js/appointments.js?v=20261228c',
     './js/tracking-and-report.js?v=20261228c',
