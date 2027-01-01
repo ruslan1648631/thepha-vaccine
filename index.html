@@ -37,7 +37,7 @@
 
     <!-- ===== SUPABASE JS SDK ===== -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="css/style.css?v=20261228">
+    <link rel="stylesheet" href="css/style.css?v=20270101e">
 </head>
 <body>
 
@@ -70,6 +70,97 @@
             </button>
         </div>
     </div>
+
+    <!-- ✅ PUBLIC DASHBOARD (Mobile App Hero & 2x2 Launcher — แสดงเฉพาะจอมือถือ) -->
+    <div class="mobile-app-launcher" id="publicMobileLauncher">
+        <div class="mobile-hero-banner">
+            <div class="mobile-hero-topbar">
+                <button class="mobile-hero-icon-btn" onclick="showLoginModal()" title="เข้าสู่ระบบเจ้าหน้าที่">
+                    <i class="fas fa-sign-in-alt"></i>
+                </button>
+                <button class="mobile-hero-icon-btn" onclick="document.getElementById('publicDtpSummaryWrap')?.scrollIntoView({behavior:'smooth'})" title="แจ้งเตือนและสรุปเฝ้าระวัง">
+                    <i class="fas fa-bell"></i>
+                    <span class="notif-dot"></span>
+                </button>
+            </div>
+            <div class="mobile-hero-emblem">
+                <div class="mobile-hero-emblem-inner">
+                    <img src="icons/logo-vaccine.svg" alt="EPI 0-5 ปี" onerror="this.style.display='none'; this.parentElement.innerHTML='<i class=\'fas fa-syringe\' style=\'font-size:34px; color:#fff;\'></i>'">
+                </div>
+            </div>
+            <h1 class="mobile-hero-title">EPI 0-5 ปี</h1>
+            <p class="mobile-hero-subtitle">เครือข่ายสุขภาพ อ.เทพา</p>
+        </div>
+
+        <div class="mobile-launcher-body">
+            <div class="mobile-verify-card" style="margin-top:0;" onclick="mobilePublicQuickAction('oss')">
+                <div class="mobile-verify-icon"><i class="fas fa-shield-alt"></i></div>
+                <div class="mobile-verify-text">
+                    <div class="mobile-verify-title">ตรวจสอบสิทธิ์และสถานะวัคซีน</div>
+                    <div class="mobile-verify-sub">ค้นหาประวัติและตรวจสอบสถานะวัคซีนเด็ก 0–5 ปี</div>
+                </div>
+                <i class="fas fa-chevron-right mobile-verify-chevron"></i>
+            </div>
+
+            <!-- Compact Mobile Dashboard KPI Summary (แสดงยอดภาพรวมหน้าแรกทันที) -->
+            <div class="mobile-kpi-section" id="publicMobileKpiSection">
+                <div class="mobile-kpi-header">
+                    <span class="mobile-kpi-title"><i class="fas fa-chart-line" style="color:#0D7A72;"></i> สรุปภาพรวมแดชบอร์ด</span>
+                    <span style="font-size:11px; color:#64748b;" id="publicMobileKpiBadge">กำลังโหลด...</span>
+                </div>
+                <div class="mobile-kpi-grid" id="publicMobileKpiGrid">
+                    <div class="mobile-kpi-card teal">
+                        <div class="mobile-kpi-icon"><i class="fas fa-child"></i></div>
+                        <div class="mobile-kpi-info">
+                            <div class="mobile-kpi-label">เด็ก 0-5 ปีทั้งหมด</div>
+                            <div class="mobile-kpi-val">-</div>
+                        </div>
+                    </div>
+                    <div class="mobile-kpi-card green">
+                        <div class="mobile-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                        <div class="mobile-kpi-info">
+                            <div class="mobile-kpi-label">ครบตามเกณฑ์</div>
+                            <div class="mobile-kpi-val">-</div>
+                        </div>
+                    </div>
+                    <div class="mobile-kpi-card amber">
+                        <div class="mobile-kpi-icon"><i class="fas fa-calendar-alt"></i></div>
+                        <div class="mobile-kpi-info">
+                            <div class="mobile-kpi-label">นัดหมายเดือนนี้</div>
+                            <div class="mobile-kpi-val">-</div>
+                        </div>
+                    </div>
+                    <div class="mobile-kpi-card rose">
+                        <div class="mobile-kpi-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                        <div class="mobile-kpi-info">
+                            <div class="mobile-kpi-label">ขาดนัดปัจจุบัน</div>
+                            <div class="mobile-kpi-val">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ✅ PUBLIC DASHBOARD (Mobile 4-Tab Bottom Navigation) -->
+    <nav class="public-mobile-bottom-nav" id="publicMobileBottomNav">
+        <button class="public-bottom-item active" onclick="window.scrollTo({top:0, behavior:'smooth'})">
+            <i class="fas fa-home"></i>
+            <span>หน้าหลัก</span>
+        </button>
+        <button class="public-bottom-item" onclick="document.getElementById('publicFacilitiesChartWrap')?.scrollIntoView({behavior:'smooth'})">
+            <i class="fas fa-file-alt"></i>
+            <span>ข้อมูล</span>
+        </button>
+        <button class="public-bottom-item" onclick="document.getElementById('publicDtpSummaryWrap')?.scrollIntoView({behavior:'smooth'})">
+            <i class="fas fa-bell"></i>
+            <span>แจ้งเตือน</span>
+        </button>
+        <button class="public-bottom-item" onclick="showLoginModal()">
+            <i class="fas fa-cog"></i>
+            <span>ตั้งค่า</span>
+        </button>
+    </nav>
 
     <!-- Content -->
     <div class="public-body">
@@ -110,27 +201,22 @@
                 <div class="public-stats-grid" id="publicStatsGrid"></div>
             </div>
 
-            <!-- Section 3: Facility Table -->
+            <!-- Section 3: Facility Bar Chart -->
             <div class="public-card">
-                <div class="public-card-header">
+                <div class="public-card-header" style="flex-wrap:wrap; gap:8px;">
                     <i class="fas fa-hospital"></i>
                     <span>ความครอบคลุมรายสถานพยาบาล</span>
                     <span class="public-badge" id="publicFacilityCount">0 แห่ง</span>
+                    <div style="margin-left:auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:11.5px; color:#64748b;">
+                        <span><i class="fas fa-square" style="color:#10b981;"></i> &ge;90% ผ่านเกณฑ์</span>
+                        <span><i class="fas fa-square" style="color:#f59e0b;"></i> 80–89%</span>
+                        <span><i class="fas fa-square" style="color:#ef4444;"></i> &lt;80% เร่งรัด</span>
+                    </div>
                 </div>
-                <div class="public-table-wrap">
-                    <table class="public-modern-table">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>สถานพยาบาล</th>
-                                <th style="text-align:center;">เป้าหมาย</th>
-                                <th style="text-align:center;">ครบเกณฑ์</th>
-                                <th style="text-align:center;">ร้อยละ</th>
-                                <th style="text-align:center;">สถานะ</th>
-                            </tr>
-                        </thead>
-                        <tbody id="publicFacilitiesBody"></tbody>
-                    </table>
+                <div style="padding:14px 16px;">
+                    <div id="publicFacilitiesChartWrap" style="position:relative; width:100%; height:480px;">
+                        <canvas id="publicFacilitiesChart"></canvas>
+                    </div>
                 </div>
             </div>
                                     <!-- ============================================ -->
@@ -144,28 +230,23 @@
                 <div class="public-stats-grid" id="publicAgeStatsGrid"></div>
             </div>
                         <!-- ============================================ -->
-            <!-- 🆕 SECTION: สรุปแยกตำบล                       -->
+            <!-- 🆕 SECTION: สรุปแยกตำบล (กราฟแท่ง)            -->
             <!-- ============================================ -->
             <div class="public-card">
-                <div class="public-card-header">
+                <div class="public-card-header" style="flex-wrap:wrap; gap:8px;">
                     <i class="fas fa-map-marked-alt"></i>
                     <span>ความครอบคลุมรายตำบล</span>
                     <span class="public-badge" id="publicSubdistrictCount">0 ตำบล</span>
+                    <div style="margin-left:auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:11.5px; color:#64748b;">
+                        <span><i class="fas fa-square" style="color:#10b981;"></i> &ge;90% ผ่านเกณฑ์</span>
+                        <span><i class="fas fa-square" style="color:#f59e0b;"></i> 80–89%</span>
+                        <span><i class="fas fa-square" style="color:#ef4444;"></i> &lt;80% เร่งรัด</span>
+                    </div>
                 </div>
-                <div class="public-table-wrap">
-                    <table class="public-modern-table">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>ตำบล</th>
-                                <th style="text-align:center;">เป้าหมาย</th>
-                                <th style="text-align:center;">ครบเกณฑ์</th>
-                                <th style="text-align:center;">ร้อยละ</th>
-                                <th style="text-align:center;">สถานะ</th>
-                            </tr>
-                        </thead>
-                        <tbody id="publicSubdistrictsBody"></tbody>
-                    </table>
+                <div style="padding:14px 16px;">
+                    <div id="publicSubdistrictsChartWrap" style="position:relative; width:100%; height:320px;">
+                        <canvas id="publicSubdistrictsChart"></canvas>
+                    </div>
                 </div>
             </div>
 
@@ -347,8 +428,8 @@
     ============================================================ -->
     <!-- Core & Feature Scripts (Modular Architecture) -->
     <script src="js/core-api.js?v=20261228c"></script>
-    <script src="js/auth-and-nav.js?v=20261228c"></script>
-    <script src="js/dashboard-and-admin.js?v=20261228c"></script>
+    <script src="js/auth-and-nav.js?v=20270101e"></script>
+    <script src="js/dashboard-and-admin.js?v=20270101f"></script>
     <script src="js/children-missing.js?v=20261228c"></script>
     <script src="js/appointments.js?v=20261228c"></script>
     <script src="js/tracking-and-report.js?v=20261228c"></script>
